@@ -98,7 +98,9 @@ Check that a downloaded package was built here with
 
 ## License
 
-[MIT](LICENSE)
+[Apache License 2.0](LICENSE). You may use, change and share Prompt Deck, also commercially. If you share it or a
+changed version, include the license, keep the credit to Forge3 from [NOTICE](NOTICE), and mark the files you changed.
+Versions up to 1.3.1 were released under the MIT License.
 
 This is an unofficial project. It is not affiliated with, endorsed by or sponsored by Anthropic or Elgato.
 Claude and Claude Code are trademarks of Anthropic. Stream Deck is a trademark of Corsair/Elgato.
