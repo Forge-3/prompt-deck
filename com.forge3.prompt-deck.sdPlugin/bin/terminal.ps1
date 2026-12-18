@@ -1,5 +1,5 @@
 # Long-running helper. Reads one JSON request per line on stdin, writes one JSON reply per line.
-# No network access. Types only "/voice <allowlisted word>", and only into a verified Claude prompt.
+# No network access. Types only into a visible, empty Claude Code prompt, one line at a time.
 # Keep this file ASCII: Windows PowerShell 5.1 misreads UTF-8 without a BOM.
 $ErrorActionPreference = 'Stop'
 $utf8 = New-Object Text.UTF8Encoding $false
@@ -19,6 +19,7 @@ public static class Native {
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
   [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+  [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint type);
 
   static INPUT Key(ushort vk, ushort scan, uint flags) {
     INPUT i = new INPUT(); i.type = 1; i.u.ki.vk = vk; i.u.ki.scan = scan; i.u.ki.flags = flags; return i;
@@ -31,16 +32,27 @@ public static class Native {
     for (int i = 0; i < s.Length; i++) { a[2 * i] = Key(0, s[i], 4); a[2 * i + 1] = Key(0, s[i], 6); }
     return Send(a);
   }
-  public static bool Enter() { return Send(Key(0x0D, 0x1C, 0), Key(0x0D, 0x1C, 2)); }
+  // Presses the keys in order and releases them in reverse order.
+  public static bool Chord(params ushort[] keys) {
+    INPUT[] a = new INPUT[keys.Length * 2];
+    for (int i = 0; i < keys.Length; i++) {
+      ushort scan = (ushort)MapVirtualKey(keys[i], 0);
+      a[i] = Key(keys[i], scan, 0);
+      a[a.Length - 1 - i] = Key(keys[i], scan, 2);
+    }
+    return Send(a);
+  }
   public static bool Activate(IntPtr h) {
     if (IsIconic(h)) ShowWindow(h, 9);
-    if (GetForegroundWindow() == h) return true;
-    // An empty mouse event makes Windows treat this process as the last input source,
-    // which is what allows a background process to change the foreground window.
-    Send(new INPUT());
-    SetForegroundWindow(h);
-    for (int i = 0; i < 25; i++) {
+    for (int i = 0; i < 60; i++) {
       if (GetForegroundWindow() == h) return true;
+      if (i % 15 == 0) {
+        // An empty mouse event makes Windows treat this process as the last input source,
+        // which is what allows a background process to change the foreground window.
+        // Repeated, because real input at the same moment takes that right away again.
+        Send(new INPUT());
+        SetForegroundWindow(h);
+      }
       System.Threading.Thread.Sleep(20);
     }
     return false;
@@ -57,6 +69,12 @@ $selection = [Windows.Automation.SelectionItemPattern]::Pattern
 $textPattern = [Windows.Automation.TextPattern]::Pattern
 $arrows = @([char]0x276F, [char]'>')
 $rule = [string][char]0x2500 * 3
+$result = [string][char]0x23BF
+$endpoint = [Windows.Automation.Text.TextPatternRangeEndpoint]
+$shortcuts = @{
+  interrupt = @(0x1B); mode = @(0x10, 0x09); todos = @(0x11, 0x54)
+  background = @(0x11, 0x42); stash = @(0x11, 0x53); model = @(0x12, 0x50)
+}
 
 function Get-Tabs {
   $z = 0
@@ -90,31 +108,61 @@ function Show-Tab($tab) {
   if (-not [Native]::Activate([IntPtr]$tab.hwnd)) { throw 'no-focus' }
   $pattern = $tab.element.GetCurrentPattern($selection)
   if (-not $pattern.Current.IsSelected) { $pattern.Select() }
-  for ($i = 0; $i -lt 25; $i++) {
+  for ($i = 0; $i -lt 50; $i++) {
     if ($pattern.Current.IsSelected) {
       $controls = @($tab.window.FindAll($Scope::Descendants, $isControl))
       # With split panes keep whichever pane already has the focus.
       $control = $controls | Where-Object { $_.Current.HasKeyboardFocus } | Select-Object -First 1
       if ($control) { return $control }
-      if ($controls.Count -gt 0) { try { $controls[0].SetFocus() } catch { } }
+      if ($controls.Count -gt 0 -and $i % 5 -eq 0) { try { $controls[0].SetFocus() } catch { } }
     }
     Start-Sleep -Milliseconds 20
   }
   throw 'no-focus'
 }
 
+function Get-Lines($control) {
+  $script:visible = $control.GetCurrentPattern($textPattern).GetVisibleRanges()
+  (($visible | ForEach-Object { $_.GetText(-1) }) -join "`n") -split "`r?`n"
+}
+
 # Returns the text in Claude Code's input box, or $null when no such box is on screen.
 function Get-Prompt($control) {
-  $ranges = $control.GetCurrentPattern($textPattern).GetVisibleRanges()
-  $lines = (($ranges | ForEach-Object { $_.GetText(-1) }) -join "`n") -split "`r?`n"
+  $lines = @(Get-Lines $control)
   for ($i = $lines.Count - 2; $i -ge 1; $i--) {
     if ($lines[$i].Length -gt 0 -and $arrows -contains $lines[$i][0] -and $lines[$i - 1].StartsWith($rule)) {
-      $text = $lines[$i].Substring(1).Trim()
-      if (-not $lines[$i + 1].StartsWith($rule)) { $text += "`n" + $lines[$i + 1].Trim() }
-      return $text
+      $text = $lines[$i].Substring(1)
+      for ($k = $i + 1; $k -lt $lines.Count -and -not $lines[$k].StartsWith($rule); $k++) { $text += "`n" + $lines[$k] }
+      $script:promptLine = $lines[$i].TrimEnd()
+      return $text.Trim()
     }
   }
   $null
+}
+
+function Get-Contrast($character) {
+  $sum = { param($c) ($c -band 255) + (($c -shr 8) -band 255) + (($c -shr 16) -band 255) }
+  $text = & $sum $character.GetAttributeValue([Windows.Automation.TextPattern]::ForegroundColorAttribute)
+  $back = & $sum $character.GetAttributeValue([Windows.Automation.TextPattern]::BackgroundColorAttribute)
+  [Math]::Abs($text - $back)
+}
+
+# Claude Code shows example prompts and suggestions as dimmed text in an empty input box.
+# Typed text is never dimmer than the arrow in front of it.
+function Test-Suggestion {
+  try {
+    foreach ($range in $visible) {
+      $line = $range.FindText($promptLine, $true, $false)
+      if (-not $line) { continue }
+      $first = $line.Clone()
+      $first.MoveEndpointByRange($endpoint::End, $first, $endpoint::Start)
+      $first.ExpandToEnclosingUnit([Windows.Automation.Text.TextUnit]::Character)
+      $last = $first.Clone()
+      [void]$last.Move([Windows.Automation.Text.TextUnit]::Character, $promptLine.Length - 1)
+      return (Get-Contrast $last) -lt 0.8 * (Get-Contrast $first)
+    }
+  } catch { }
+  $false
 }
 
 function Assert-Target($tab, $control) {
@@ -123,26 +171,80 @@ function Assert-Target($tab, $control) {
       -not $control.Current.HasKeyboardFocus) { throw 'no-focus' }
 }
 
-function Send-Voice($request) {
-  if (@('call', 'hangup', 'mute', 'unmute') -cnotcontains $request.word) { throw 'bad-word' }
-  $command = '/voice ' + $request.word
+function Open-Prompt($request) {
   $tab = Find-Tab $request
   $control = Show-Tab $tab
-  $prompt = Get-Prompt $control
+  # A tab that was just selected may need a moment to draw its content.
+  for ($i = 0; $i -lt 10; $i++) {
+    $prompt = Get-Prompt $control
+    if ($null -ne $prompt) { break }
+    Start-Sleep -Milliseconds 50
+  }
   if ($null -eq $prompt) { throw 'no-claude' }
-  if ($prompt -ne '' -and -not $prompt.StartsWith('Try "')) { throw 'draft' }
+  $tab, $control, $prompt
+}
+
+function Send-Text($request) {
+  $text = [string]$request.text
+  if ($text.Length -lt 1 -or $text.Length -gt 300 -or $text -match '\p{C}') { throw 'bad-text' }
+  $tab, $control, $prompt = Open-Prompt $request
+  if ($prompt -ne '' -and -not (Test-Suggestion)) { throw 'draft' }
   Assert-Target $tab $control
-  if (-not [Native]::TypeText($command)) { throw 'blocked' }
-  # Press Enter only after the terminal shows exactly the command that was typed.
+  for ($i = 0; $i -lt $text.Length; $i += 30) {
+    if (-not [Native]::TypeText($text.Substring($i, [Math]::Min(30, $text.Length - $i)))) { throw 'blocked' }
+    Start-Sleep -Milliseconds 15
+  }
+  # Press Enter only after the prompt shows exactly the text that was typed.
+  # Whitespace is ignored because long text wraps.
+  $expected = $text -replace '\s'
+  $shown = ''
   for ($i = 0; $i -lt 60; $i++) {
     Start-Sleep -Milliseconds 50
-    if ((Get-Prompt $control) -ceq $command) {
+    $shown = [string](Get-Prompt $control) -replace '\s'
+    if ($shown -ceq $expected) {
       Assert-Target $tab $control
-      if (-not [Native]::Enter()) { throw 'blocked' }
-      return $tab.id
+      $before = @(Get-Results $control $text).Count
+      if (-not [Native]::Chord(0x0D)) { throw 'blocked' }
+      $reply.id = $tab.id
+      if ($request.wait) { $reply.result = Wait-Result $control $text $before }
+      return
     }
   }
+  if ($shown.Contains($expected)) {
+    # There was other text after all: take back what was typed and leave the rest.
+    Assert-Target $tab $control
+    for ($i = 0; $i -lt $text.Length; $i++) { [void][Native]::Chord(0x08) }
+    throw 'draft'
+  }
   throw 'not-echoed'
+}
+
+# Claude Code prints the outcome of a command below it. Returns every outcome of this command on screen.
+function Get-Results($control, $text) {
+  $lines = @(Get-Lines $control)
+  for ($k = 0; $k -lt $lines.Count - 1; $k++) {
+    if ($lines[$k].Length -gt 0 -and $arrows -contains $lines[$k][0] -and $lines[$k].Substring(1).Trim() -ceq $text -and
+        $lines[$k + 1].TrimStart().StartsWith($result)) { $lines[$k + 1].Trim().Substring(1).Trim() }
+  }
+}
+
+# Returns $null when no new outcome shows up in time, for example because Claude is busy.
+function Wait-Result($control, $text, $before) {
+  for ($i = 0; $i -lt 40; $i++) {
+    Start-Sleep -Milliseconds 50
+    $results = @(Get-Results $control $text)
+    if ($results.Count -gt $before) { return $results[-1] }
+  }
+  $null
+}
+
+function Send-Shortcut($request) {
+  $keys = $shortcuts[[string]$request.shortcut]
+  if (-not $keys) { throw 'bad-text' }
+  $tab, $control, $prompt = Open-Prompt $request
+  Assert-Target $tab $control
+  if (-not [Native]::Chord([uint16[]]$keys)) { throw 'blocked' }
+  $reply.id = $tab.id
 }
 
 while ($null -ne ($line = [Console]::In.ReadLine())) {
@@ -156,7 +258,8 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
         $reply.tabs = @(Get-Tabs | Sort-Object hwnd, n | Select-Object id, name, selected, z)
       }
       'focus' { $tab = Find-Tab $request; [void](Show-Tab $tab); $reply.id = $tab.id }
-      'voice' { $reply.id = Send-Voice $request }
+      'type' { Send-Text $request }
+      'shortcut' { Send-Shortcut $request }
       default { throw 'bad-cmd' }
     }
   } catch { $reply.error = $_.Exception.Message }

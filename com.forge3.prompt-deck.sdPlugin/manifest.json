@@ -1,10 +1,10 @@
 {
   "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
   "Name": "Prompt Deck",
-  "Version": "1.0.0.0",
+  "Version": "1.1.0.0",
   "Author": "Forge3",
   "UUID": "com.forge3.prompt-deck",
-  "Description": "Usage limits, Windows Terminal tabs and voice calls for Claude Code. Unofficial, not affiliated with Anthropic.",
+  "Description": "Usage limits, terminal tabs, commands, saved prompts and voice calls for Claude Code. Unofficial, not affiliated with Anthropic.",
   "Category": "Prompt Deck",
   "CategoryIcon": "imgs/terminal",
   "Icon": "imgs/plugin",
@@ -76,6 +76,54 @@
       "UUID": "com.forge3.prompt-deck.terminal",
       "Icon": "imgs/terminal",
       "Tooltip": "Shows a Windows Terminal tab by name and switches to it.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/key"
+        }
+      ]
+    },
+    {
+      "Name": "Slash Command",
+      "UUID": "com.forge3.prompt-deck.command",
+      "Icon": "imgs/command",
+      "Tooltip": "Runs a Claude Code command such as /compact or /code-review.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/key"
+        }
+      ]
+    },
+    {
+      "Name": "Saved Prompt",
+      "UUID": "com.forge3.prompt-deck.prompt",
+      "Icon": "imgs/prompt",
+      "Tooltip": "Sends a prompt that you write once in the key settings.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/key"
+        }
+      ]
+    },
+    {
+      "Name": "Shortcut",
+      "UUID": "com.forge3.prompt-deck.shortcut",
+      "Icon": "imgs/shortcut",
+      "Tooltip": "Presses a Claude Code shortcut, such as interrupt or switch mode.",
       "PropertyInspectorPath": "ui/settings.html",
       "Controllers": [
         "Keypad"

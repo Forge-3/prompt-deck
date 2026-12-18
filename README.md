@@ -10,6 +10,9 @@ It works with Claude Code installed on Windows and inside WSL.
 | Usage | 5-hour and weekly limits on one key |
 | 5-Hour Usage, Weekly Usage | The same limits as separate ring charts |
 | Terminal Tab | Shows a Windows Terminal tab by name and switches to it |
+| Slash Command | Runs a command such as `/compact`, `/context` or `/code-review`, or one you type in |
+| Saved Prompt | Sends a prompt you wrote once in the key settings |
+| Shortcut | Interrupt, switch mode, task list, background, stash prompt, switch model |
 | Start Voice Call, Hang Up | Types `/voice call` or `/voice hangup` |
 | Toggle Microphone | Types `/voice mute` or `/voice unmute` and shows the state |
 
@@ -29,15 +32,16 @@ You need Windows 10 or 11, Stream Deck 7.1 or newer and Windows Terminal.
   A status line you already had keeps working. **Disconnect** restores it; do that before you uninstall the plugin.
 - The status line script saves only the usage percentages and reset times, to `%LOCALAPPDATA%\PromptDeck`.
 - The plugin never reads your Claude credentials and makes no internet requests.
-- For voice keys it reads the visible text of the target tab. It types only the four `/voice` commands,
-  only into an empty prompt, and presses Enter only once the terminal shows exactly that command.
+- Keys that type read the visible text of the target tab. They type only what the key is set to,
+  only into an empty Claude Code prompt, and press Enter only once the terminal shows exactly that text.
+  `/clear` needs a second press.
 
 ## Limitations
 
 - Usage updates only while you use Claude Code on this computer. Use the same account in Windows and WSL,
   otherwise the numbers of both accounts get mixed.
-- The `/voice call` commands are not covered by the Claude Code documentation and may change. They have been
-  tested against a simulated prompt, not yet in a live call.
+- The `/voice call` commands are not covered by the Claude Code documentation and may change. Finding the prompt,
+  typing and reading the answer were tested in Claude Code, a live call was not.
 - The microphone key remembers what it did itself. It does not notice a change made in the terminal.
 - A custom `CLAUDE_CONFIG_DIR` is not supported.
 
@@ -52,7 +56,9 @@ There are no npm dependencies and no build step.
 | File in `com.forge3.prompt-deck.sdPlugin` | Role |
 | --- | --- |
 | `bin/plugin.js` | Stream Deck connection and key logic |
-| `bin/terminal.ps1` | Lists and focuses tabs, types voice commands |
+| `bin/terminal.ps1` | Lists and focuses tabs, types text and shortcuts |
+| `bin/commands.js` | The commands and shortcuts on offer |
+| `bin/slots.js` | Decides which tab each Terminal Tab key shows |
 | `bin/setup.js` | Connects and disconnects the status line |
 | `bin/usage.js` | Reads and merges the saved limits |
 | `bin/render.js` | Draws the keys |

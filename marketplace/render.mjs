@@ -2,7 +2,7 @@
 // Usage: node marketplace/render.mjs <output folder>
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { gaugeKey, micKey, phoneKey, terminalKey, usageKey } from "../com.forge3.prompt-deck.sdPlugin/bin/render.js";
+import { gaugeKey, micKey, phoneKey, shortcutKey, terminalKey, textKey, usageKey } from "../com.forge3.prompt-deck.sdPlugin/bin/render.js";
 
 const now = 0;
 const usage = {
@@ -18,9 +18,12 @@ body{margin:0;width:1920px;height:960px;display:flex;flex-direction:column;align
 div{display:flex;flex-wrap:wrap;justify-content:center;gap:40px;max-width:1800px}
 svg{width:${size}px;height:${size}px;border-radius:${size / 8}px}</style>${title}<div>${keys.join("")}</div>`;
 const pages = {
-  "thumbnail": page("Prompt Deck", 340, [all.session, tab("website", true), phoneKey("call"), micKey(false)]),
+  "thumbnail": page("Prompt Deck", 340, [all.session, tab("website", true), textKey("/", "Compact"), phoneKey("call")]),
   "gallery-1-usage": page("Your usage limits at a glance", 440, [all.usage, all.session, all.weekly]),
   "gallery-2-tabs": page("Jump to any terminal tab", 340, [tab("website", true), tab("api"), tab("mobile-app"), tab("docs")]),
+  "gallery-4-commands": page("Commands, prompts and shortcuts", 340, [
+    textKey("/", "Compact"), textKey("/", "Code review"), textKey(">", "Run tests"), shortcutKey({ label: "Interrupt", keys: "Esc" }),
+  ]),
   "gallery-3-voice": page("Voice calls on one key", 340, [phoneKey("call"), micKey(false), micKey(true), phoneKey("hangup")]),
 };
 for (const [name, html] of Object.entries(pages)) writeFileSync(join(process.argv[2], `${name}.html`), html);

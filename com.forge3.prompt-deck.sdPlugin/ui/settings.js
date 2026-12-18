@@ -1,6 +1,10 @@
+const ANY_TAB = "Without a chosen tab, it goes to the tab that is in front. The prompt there must be empty.";
 const HINTS = {
   usage: "", session: "", weekly: "",
   terminal: "Automatic keys show the open tabs in order. Choose a name to pin this key to one tab.",
+  command: `Runs the command in a tab with Claude Code. ${ANY_TAB}`,
+  prompt: `Sends one line of up to 300 characters. ${ANY_TAB}`,
+  shortcut: "Presses the shortcut in a tab with Claude Code. Without a chosen tab, it goes to the tab that is in front.",
   call: "Types /voice call. Without a chosen tab, the call starts in the tab that is in front.",
   hangup: "Hangs up in the tab where the call was started with this plugin.",
   mute: "Mutes the tab where the call was started with this plugin. Changes made in the terminal are not shown here.",
@@ -13,19 +17,53 @@ function connectElgatoStreamDeckSocket(port, uuid, registerEvent, info, actionIn
   const { action, payload } = JSON.parse(actionInfo);
   const kind = action.split(".").pop();
   const isUsage = ["usage", "session", "weekly"].includes(kind);
-  const setting = kind === "usage" ? "view" : "tab";
   let settings = payload.settings;
   const socket = new WebSocket(`ws://127.0.0.1:${port}`);
   const send = (event, payload) => socket.send(JSON.stringify({ event, action, context: uuid, payload }));
 
-  const fill = (options) => {
-    $("field").replaceChildren(...options.map(([value, label]) => new Option(label, value)));
-    $("field").value = settings[setting] ?? options[0][0];
+  // Settings are saved as soon as a field changes.
+  const addField = (setting, label, element) => {
+    const caption = document.createElement("label");
+    caption.htmlFor = element.id = setting;
+    caption.textContent = label;
+    element.onchange = () => {
+      settings = { ...settings, [setting]: element.value };
+      send("setSettings", settings);
+      refreshCustom();
+    };
+    $("fields").append(caption, element);
+    return element;
   };
-  const fillTabs = (names) => {
-    const all = new Set(names);
-    if (settings.tab) all.add(settings.tab);
-    fill([["", kind === "terminal" ? "Automatic" : "Default tab"], ...[...all].map((name) => [name, name])]);
+  const addSelect = (setting, label, options) => {
+    const select = addField(setting, label, document.createElement("select"));
+    select.append(...options.map(([value, text]) => new Option(text, value)));
+    select.value = settings[setting] ?? options[0][0];
+  };
+  const addInput = (setting, label, maxLength, placeholder) => {
+    const input = addField(setting, label, document.createElement("input"));
+    Object.assign(input, { value: settings[setting] ?? "", maxLength, placeholder });
+  };
+  const refreshCustom = () => {
+    if (!$("custom")) return;
+    const hidden = $("command").value !== "custom";
+    $("custom").hidden = hidden;
+    document.querySelector('label[for="custom"]').hidden = hidden;
+  };
+  const showFields = ({ tabs, commands, shortcuts }) => {
+    $("fields").replaceChildren();
+    if (kind === "command") {
+      addSelect("command", "Command", [...commands.map(({ name, description }) => [name, `/${name}: ${description}`]), ["custom", "Other command…"]]);
+      addInput("custom", "Other command", 299, "/my-skill with arguments");
+      refreshCustom();
+    }
+    if (kind === "prompt") {
+      addInput("label", "Key label", 40, "Run tests");
+      addInput("text", "Prompt", 300, "Run the tests and fix what fails");
+    }
+    if (kind === "shortcut") addSelect("shortcut", "Shortcut", shortcuts.map(({ name, label, keys }) => [name, `${label} (${keys})`]));
+    const names = new Set(tabs);
+    if (settings.tab) names.add(settings.tab);
+    addSelect("tab", "Terminal tab", [["", kind === "terminal" ? "Automatic" : "Tab in front"], ...[...names].map((name) => [name, name])]);
   };
   const showSources = (sources, error) => {
     $("sources").replaceChildren(...sources.map(({ id, label, state }) => {
@@ -53,21 +91,14 @@ function connectElgatoStreamDeckSocket(port, uuid, registerEvent, info, actionIn
 
   $("hint").textContent = HINTS[kind];
   $("usage").hidden = !isUsage;
-  $("choice").hidden = kind === "session" || kind === "weekly";
-  $("label").textContent = kind === "usage" ? "View" : "Terminal tab";
-  if (kind === "usage") fill([["both", "Both limits"], ["session", "5-hour limit"], ["weekly", "Weekly limit"]]);
-  else fillTabs([]);
+  if (kind === "usage") addSelect("view", "View", [["both", "Both limits"], ["session", "5-hour limit"], ["weekly", "Weekly limit"]]);
 
   socket.onopen = () => socket.send(JSON.stringify({ event: registerEvent, uuid }));
   socket.onmessage = (message) => {
     const { event, payload } = JSON.parse(message.data);
     if (event === "didReceiveSettings") settings = payload.settings;
     if (event !== "sendToPropertyInspector") return;
-    if (payload.tabs) fillTabs(payload.tabs);
+    if (payload.tabs) showFields(payload);
     if (payload.sources) showSources(payload.sources, payload.error);
-  };
-  $("field").onchange = () => {
-    settings = { ...settings, [setting]: $("field").value };
-    send("setSettings", settings);
   };
 }

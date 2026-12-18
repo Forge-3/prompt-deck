@@ -4,8 +4,10 @@ import { spawn } from "node:child_process";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { gaugeKey, messageKey, micKey, phoneKey, terminalKey, usageKey } from "./render.js";
+import { COMMANDS, commandFor, SHORTCUTS } from "./commands.js";
+import { gaugeKey, messageKey, micKey, phoneKey, shortcutKey, terminalKey, textKey, usageKey } from "./render.js";
 import { connect, DATA, disconnect, findEnvironments } from "./setup.js";
+import { assignTabs } from "./slots.js";
 import { createUsage } from "./usage.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -18,6 +20,10 @@ const ERRORS = {
   "draft": ["Prompt is", "not empty"],
   "not-echoed": ["Check the", "prompt"],
   "blocked": ["Blocked by", "Windows"],
+  "bad-text": ["Check key", "settings"],
+  "not-set": ["Set up in", "key settings"],
+  "no-call": ["Not on", "a call"],
+  "call-failed": ["Call failed,", "see terminal"],
 };
 
 const arg = (name) => process.argv[process.argv.indexOf(name) + 1];
@@ -70,7 +76,9 @@ async function handle({ event, action, context, device, payload }) {
         await sendSources(context);
       } else {
         await refreshTabs();
-        send("sendToPropertyInspector", context, { tabs: [...new Set(tabs.map((tab) => tab.name))] });
+        send("sendToPropertyInspector", context, {
+          tabs: [...new Set(tabs.map((tab) => tab.name))], commands: COMMANDS, shortcuts: SHORTCUTS,
+        });
       }
       break;
     case "sendToPlugin":
@@ -92,6 +100,7 @@ function startHelper() {
   createInterface({ input: child.stdout }).on("line", (line) => {
     let reply;
     try { reply = JSON.parse(line); } catch { return; }
+    child.ready = true;
     pending.get(reply.rid)?.(reply);
   });
   let stderr = "";
@@ -113,11 +122,12 @@ function ask(cmd, params = {}) {
   const child = helper;
   const rid = ++requestId;
   return new Promise((resolve) => {
-    // A hung helper is killed; the next request starts a new one.
+    // A hung helper is killed; the next request starts a new one. The first reply may take
+    // long, because Windows scans and compiles the helper before it runs.
     const timer = setTimeout(() => {
       finish({ error: "timeout" });
       child.kill();
-    }, 15_000);
+    }, child.ready ? 15_000 : 60_000);
     const finish = (reply) => {
       clearTimeout(timer);
       pending.delete(rid);
@@ -137,23 +147,16 @@ function refreshTabs() {
   return tabsBusy;
 }
 
-const same = (a, b) => a.localeCompare(b, undefined, { sensitivity: "accent" }) === 0;
-
-// Keys without a chosen name take the remaining tabs: left to right, top to bottom.
-function assignTabs() {
-  const result = new Map();
+let slots = new Map(); // key context -> tab
+function updateSlots() {
   const terminals = [...keys].filter(([, key]) => key.kind === "terminal");
-  for (const [context, key] of terminals) {
-    if (key.settings.tab) result.set(context, tabs.find((tab) => same(tab.name, key.settings.tab)));
-  }
-  const taken = new Set([...result.values()].filter(Boolean).map((tab) => tab.id));
-  const free = tabs.filter((tab) => !taken.has(tab.id));
-  terminals.filter(([, key]) => !key.settings.tab)
-    .sort(([, a], [, b]) => a.device.localeCompare(b.device)
-      || (a.coordinates?.row ?? 99) - (b.coordinates?.row ?? 99)
-      || (a.coordinates?.column ?? 99) - (b.coordinates?.column ?? 99))
-    .forEach(([context], index) => result.set(context, free[index]));
-  return result;
+  // Stable order: by device, then left to right, top to bottom.
+  const devices = [...new Set(terminals.map(([, key]) => key.device))].sort();
+  const previous = new Map([...slots].map(([context, tab]) => [context, tab.id]));
+  slots = assignTabs(terminals.map(([context, { settings, device, coordinates }]) => ({
+    context, name: settings.tab,
+    order: devices.indexOf(device) * 10_000 + (coordinates?.row ?? 99) * 100 + (coordinates?.column ?? 99),
+  })), tabs, previous);
 }
 
 // --- Usage -----------------------------------------------------------------
@@ -194,7 +197,7 @@ function setCall(tab, muted) {
 }
 
 const USAGE_KINDS = ["usage", "session", "weekly"];
-let voiceBusy = false;
+let typing = false;
 
 async function press(context) {
   const key = keys.get(context);
@@ -206,16 +209,18 @@ async function press(context) {
   }
   let reply;
   if (key.kind === "terminal") {
-    const tab = assignTabs().get(context);
+    const tab = slots.get(context);
     reply = tab ? await ask("focus", { id: tab.id }) : { error: "no-tab" };
   } else {
-    if (voiceBusy) return;
-    voiceBusy = true;
+    if (typing) return;
+    typing = true;
     try {
-      reply = await voice(key);
+      reply = await type(key);
     } finally {
-      voiceBusy = false;
+      typing = false;
     }
+    if (!reply) return draw(); // waiting for the second press
+    if (!reply.error) send("showOk", context);
   }
   if (reply.error) {
     log(`${key.kind}: ${reply.error}`);
@@ -229,37 +234,73 @@ async function press(context) {
   draw();
 }
 
-async function voice(key) {
+const CONFIRM_TIME = 3000;
+
+async function type(key) {
   const name = key.settings.tab || undefined;
-  if (key.kind === "call") {
-    const reply = await ask("voice", { word: "call", name });
-    if (!reply.error) setCall(reply.id, false);
+  if (key.kind === "command") {
+    const command = commandFor(key.settings);
+    if (!command) return { error: "not-set" };
+    if (command.confirm && !(key.confirmUntil > Date.now())) {
+      key.confirmUntil = Date.now() + CONFIRM_TIME;
+      setTimeout(draw, CONFIRM_TIME + 100);
+      return null;
+    }
+    key.confirmUntil = 0;
+    return ask("type", { text: command.text, name });
+  }
+  if (key.kind === "prompt") {
+    const text = key.settings.text?.trim();
+    return text ? ask("type", { text, name }) : { error: "not-set" };
+  }
+  if (key.kind === "shortcut") return ask("shortcut", { shortcut: key.settings.shortcut ?? SHORTCUTS[0].name, name });
+  return voice(key.kind, name);
+}
+
+async function voice(kind, name) {
+  if (kind === "call") {
+    const reply = await ask("type", { text: "/voice call", name, wait: true });
+    if (reply.error) return reply;
+    if (reply.result && !/started a call|already on a call/i.test(reply.result)) {
+      log(`call: ${reply.result}`);
+      return { error: "call-failed" };
+    }
+    setCall(reply.id, false);
     return reply;
   }
   // Hanging up and muting go to the tab with the call, not to the one currently open.
   await refreshTabs();
   const known = tabs.some((tab) => tab.id === call.tab);
   const muted = known && call.muted;
-  const hangup = key.kind === "hangup";
+  const hangup = kind === "hangup";
   const word = hangup ? "hangup" : muted ? "unmute" : "mute";
-  const reply = await ask("voice", { word, id: known ? call.tab : undefined, name });
-  if (!reply.error) setCall(hangup ? null : reply.id, !hangup && !muted);
+  const reply = await ask("type", { text: `/voice ${word}`, id: known ? call.tab : undefined, name, wait: true });
+  if (reply.error) return reply;
+  if (/not on a call/i.test(reply.result ?? "")) {
+    setCall(null, false);
+    return { error: "no-call" };
+  }
+  setCall(hangup ? null : reply.id, !hangup && !muted);
   return reply;
 }
 
 function draw() {
-  const assigned = assignTabs();
+  updateSlots();
   const front = tabs.filter((tab) => tab.selected).sort((a, b) => a.z - b.z)[0];
   for (const [context, key] of keys) {
     let svg;
     if (key.errorUntil > Date.now()) svg = messageKey(key.error);
     else if (key.kind === "usage") svg = usageKey(usage.get(), key.settings.view);
     else if (key.kind === "terminal") {
-      const tab = assigned.get(context);
+      const tab = slots.get(context);
       svg = terminalKey(tab?.name ?? key.settings.tab, { missing: !tab, active: !!tab && tab.id === front?.id });
     } else if (key.kind === "session" || key.kind === "weekly") svg = gaugeKey(usage.get(), key.kind);
     else if (key.kind === "call" || key.kind === "hangup") svg = phoneKey(key.kind, key.settings.tab);
-    else svg = micKey(call.muted);
+    else if (key.kind === "mute") svg = micKey(call.muted);
+    else if (key.kind === "shortcut") svg = shortcutKey(SHORTCUTS.find(({ name }) => name === key.settings.shortcut) ?? SHORTCUTS[0]);
+    else if (key.confirmUntil > Date.now()) svg = messageKey(["Press", "again"]);
+    else if (key.kind === "command") svg = textKey("/", commandFor(key.settings)?.label);
+    else svg = textKey(">", key.settings.label?.trim() || key.settings.text?.trim());
     if (svg === key.image) continue;
     key.image = svg;
     send("setImage", context, { image: `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`, target: 0 });
@@ -273,3 +314,4 @@ function tick() {
   else draw();
 }
 setInterval(tick, TABS_INTERVAL);
+refreshTabs(); // start the helper now, so that the first key press does not wait for it

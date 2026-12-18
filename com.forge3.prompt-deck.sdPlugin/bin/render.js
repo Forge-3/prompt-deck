@@ -87,6 +87,22 @@ export function terminalKey(name, { missing, active }) {
     + (active ? `<rect x="3" y="3" width="138" height="138" rx="16" fill="none" stroke="${ACCENT}" stroke-width="5"/>` : ""));
 }
 
+// Slash Command ("/") and Saved Prompt (">") keys.
+export function textKey(sign, label) {
+  if (!label) return svg(text(sign, 14, 38, 30, ACCENT, `font-weight="700"`) + centered("Set up in", 80, 17, MUTED) + centered("key settings", 102, 17, MUTED));
+  const size = label.length <= 10 ? 23 : 19;
+  const lines = wrap(label, size === 23 ? 10 : 12, 3);
+  return svg(text(sign, 14, 38, 30, ACCENT, `font-weight="700"`)
+    + lines.map((line, i) => centered(line, 92 - (lines.length - 1) * 12 + i * 24, size, "#fff")).join(""));
+}
+
+export function shortcutKey({ label, keys }) {
+  const width = 24 + keys.length * 9;
+  const lines = wrap(label, 12, 2);
+  return svg(`<rect x="${72 - width / 2}" y="18" width="${width}" height="34" rx="8" fill="#0c0d10" stroke="${ACCENT}" stroke-width="2.5"/>`
+    + centered(keys, 41, 16, ACCENT) + lines.map((line, i) => centered(line, 92 - (lines.length - 1) * 8 + i * 24, 19, "#fff")).join(""));
+}
+
 const PHONE = "M-22 -26c4 -4 9 -4 12 0l6 9c2 4 1 7 -2 10l-4 4c3 7 8 12 15 15l4 -4c3 -3 6 -4 10 -2l9 6c4 3 4 8 0 12c-5 6 -12 8 -19 6c-18 -5 -32 -19 -37 -37c-2 -7 0 -14 6 -19z";
 const MIC = "M0 -30a10 10 0 0 1 10 10v16a10 10 0 0 1 -20 0v-16a10 10 0 0 1 10 -10zM-18 -6a18 18 0 0 0 36 0M0 12v12M-10 24h20";
 

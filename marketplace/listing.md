@@ -9,11 +9,13 @@ Submit at https://maker.elgato.com with the package from the GitHub release.
 
 ## Description
 
-Prompt Deck puts your Claude Code sessions on your Stream Deck. See how much of your 5-hour and weekly usage limits is left, jump to any Windows Terminal tab by its name, and start, mute or end a voice call with one key. It works with Claude Code on Windows and in WSL.
+Prompt Deck puts your Claude Code sessions on your Stream Deck. See how much of your 5-hour and weekly usage limits is left, jump to any Windows Terminal tab by its name, and run commands like /compact or your own prompts with one key. It works with Claude Code on Windows and in WSL.
 
 - Usage as bars or ring charts, with the time left until reset
 - Terminal keys that follow your open tabs, or stay pinned to one tab
-- Voice keys that type only into an empty prompt
+- Slash commands, saved prompts and shortcuts such as interrupt or switch mode
+- Voice call keys: call, mute and hang up
+- Keys type only into an empty prompt, so a draft is never sent by accident
 
 Requirements: Windows 10 or 11, Windows Terminal and Claude Code. Usage keys need a Claude Pro, Max or Ultra plan and a one-time Connect step in the key settings, which adds a status line to Claude Code.
 
