@@ -156,18 +156,13 @@ function Find-Tab($request) {
 function Show-Tab($tab) {
   if (-not [Native]::Activate([IntPtr]$tab.hwnd)) { throw 'no-focus' }
   $pattern = $tab.element.GetCurrentPattern($selection)
-  $switched = -not $pattern.Current.IsSelected
-  if ($switched) { $pattern.Select() }
+  if (-not $pattern.Current.IsSelected) { $pattern.Select() }
   for ($i = 0; $i -lt 50; $i++) {
     if ($pattern.Current.IsSelected) {
       $controls = @($tab.window.FindAll($Scope::Descendants, $isControl))
       # With split panes keep whichever pane already has the focus.
       $control = $controls | Where-Object { $_.Current.HasKeyboardFocus } | Select-Object -First 1
-      if ($control) {
-        # Windows Terminal reports the focus a moment before keys really go to the new tab.
-        if ($switched) { Start-Sleep -Milliseconds 100 }
-        return $control
-      }
+      if ($control) { return $control }
       if ($controls.Count -gt 0 -and $i % 5 -eq 0) { try { $controls[0].SetFocus() } catch { } }
     }
     Start-Sleep -Milliseconds 20
