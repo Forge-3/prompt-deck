@@ -2,14 +2,14 @@
 // Usage: node marketplace/render.mjs <output folder>
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { gaugeKey, micKey, phoneKey, shortcutKey, terminalKey, textKey, usageKey } from "../com.forge3.prompt-deck.sdPlugin/bin/render.js";
+import { gaugeKey, iconKey, micKey, phoneKey, shortcutKey, terminalKey, usageKey } from "../com.forge3.prompt-deck.sdPlugin/bin/render.js";
 
 const now = 0;
 const usage = {
   session: { percent: 42, resetsAt: (2 * 60 + 35) * 60_000 },
   weekly: { percent: 76, resetsAt: (3 * 24 + 4) * 3_600_000 },
 };
-const tab = (name, active = false) => terminalKey(name, { missing: false, active });
+const tab = (name, status, active = false) => terminalKey(name, { missing: false, active, status });
 const all = {
   usage: usageKey(usage, "both", now), session: gaugeKey(usage, "session", now), weekly: gaugeKey(usage, "weekly", now),
 };
@@ -18,12 +18,12 @@ body{margin:0;width:1920px;height:960px;display:flex;flex-direction:column;align
 div{display:flex;flex-wrap:wrap;justify-content:center;gap:40px;max-width:1800px}
 svg{width:${size}px;height:${size}px;border-radius:${size / 8}px}</style>${title}<div>${keys.join("")}</div>`;
 const pages = {
-  "thumbnail": page("Prompt Deck", 340, [all.session, tab("website", true), textKey("/", "Compact"), phoneKey("call")]),
+  "thumbnail": page("Prompt Deck", 340, [all.session, tab("website", "waiting"), iconKey("compact", "Compact"), phoneKey("call")]),
   "gallery-1-usage": page("Your usage limits at a glance", 440, [all.usage, all.session, all.weekly]),
-  "gallery-2-tabs": page("Jump to any terminal tab", 340, [tab("website", true), tab("api"), tab("mobile-app"), tab("docs")]),
+  "gallery-2-tabs": page("See which terminal needs you", 340, [tab("website", "waiting"), tab("api", "busy", true), tab("mobile-app", "idle"), tab("logs")]),
   "gallery-4-commands": page("Commands, prompts and shortcuts", 340, [
-    textKey("/", "Compact"), textKey("/", "Code review"), textKey(">", "Run tests"), shortcutKey({ label: "Interrupt", keys: "Esc" }),
+    iconKey("compact", "Compact"), iconKey("code-review", "Code review"), iconKey("prompt", "Run tests"), shortcutKey({ name: "interrupt", label: "Interrupt", keys: "Esc" }),
   ]),
-  "gallery-3-voice": page("Voice calls on one key", 340, [phoneKey("call"), micKey(false), micKey(true), phoneKey("hangup")]),
+  "gallery-3-voice": page("Voice calls on one key", 340, [phoneKey("call"), micKey({ muted: false }, "website"), micKey({ muted: true }, "website"), phoneKey("hangup")]),
 };
 for (const [name, html] of Object.entries(pages)) writeFileSync(join(process.argv[2], `${name}.html`), html);

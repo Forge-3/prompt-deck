@@ -4,15 +4,18 @@ import { spawn } from "node:child_process";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
+import { applyResult, voiceTarget } from "./calls.js";
 import { COMMANDS, commandFor, SHORTCUTS } from "./commands.js";
-import { gaugeKey, messageKey, micKey, phoneKey, shortcutKey, terminalKey, textKey, usageKey } from "./render.js";
-import { connect, DATA, disconnect, findEnvironments } from "./setup.js";
-import { assignTabs } from "./slots.js";
+import { gaugeKey, iconKey, messageKey, micKey, phoneKey, shortcutKey, terminalKey, usageKey } from "./render.js";
+import { createSessions, tabStatus } from "./sessions.js";
+import { connect, DATA, disconnect, findEnvironments, updateScript } from "./setup.js";
+import { assignTabs, same } from "./slots.js";
 import { createUsage } from "./usage.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const UUID = "com.forge3.prompt-deck.";
 const TABS_INTERVAL = 2_000;
+const SOURCES_INTERVAL = 60_000;
 const ERRORS = {
   "no-tab": ["Tab not", "found"],
   "no-focus": ["Could not", "focus tab"],
@@ -65,7 +68,7 @@ async function handle({ event, action, context, device, payload }) {
       draw();
       break;
     case "didReceiveGlobalSettings":
-      call = { tab: payload.settings.callTab ?? null, muted: payload.settings.muted === true };
+      calls = new Map(payload.settings.calls ?? []);
       draw();
       break;
     case "keyDown":
@@ -139,10 +142,14 @@ function ask(cmd, params = {}) {
 }
 
 let tabs = [];
+const markers = new Map(); // tab id -> session marker last seen in that tab
+const frontTab = () => tabs.filter((tab) => tab.selected).sort((a, b) => a.z - b.z)[0];
 let tabsBusy = null;
 function refreshTabs() {
   tabsBusy ??= ask("list").then((reply) => {
-    if (reply.tabs) tabs = reply.tabs;
+    if (!reply.tabs) return;
+    tabs = reply.tabs;
+    for (const tab of tabs) if (tab.marker) markers.set(tab.id, tab.marker);
   }).finally(() => { tabsBusy = null; });
   return tabsBusy;
 }
@@ -157,6 +164,19 @@ function updateSlots() {
     context, name: settings.tab,
     order: devices.indexOf(device) * 10_000 + (coordinates?.row ?? 99) * 100 + (coordinates?.column ?? 99),
   })), tabs, previous);
+}
+
+// --- Sessions --------------------------------------------------------------
+
+const sessions = createSessions(() => draw());
+let sourcesDue = 0;
+async function followSources() {
+  if (Date.now() < sourcesDue) return;
+  sourcesDue = Date.now() + SOURCES_INTERVAL;
+  const connected = (await findEnvironments()).filter(({ state }) => state === "connected").map(({ env }) => env);
+  sessions.follow(connected.map((env) => env.id));
+  sessions.poll();
+  for (const env of connected) await updateScript(env);
 }
 
 // --- Usage -----------------------------------------------------------------
@@ -184,17 +204,18 @@ async function changeSource(context, { command, id }) {
     sourceBusy = false;
   }
   usage.reset();
+  sourcesDue = 0;
   await sendSources(context, problem);
 }
 
 // --- Keys --------------------------------------------------------------
 
-// The tab with the call and the microphone state, kept in the global plugin settings.
-let call = { tab: null, muted: false };
-function setCall(tab, muted) {
-  call = { tab, muted };
-  send("setGlobalSettings", arg("-pluginUUID"), { callTab: tab, muted });
+let calls = new Map(); // see calls.js; kept in the global plugin settings
+function setCalls(next) {
+  calls = next;
+  send("setGlobalSettings", arg("-pluginUUID"), { calls: [...calls] });
 }
+const targetOf = (key) => voiceTarget(calls, tabs, frontTab(), key.settings.tab, same);
 
 const USAGE_KINDS = ["usage", "session", "weekly"];
 let typing = false;
@@ -254,53 +275,51 @@ async function type(key) {
     return text ? ask("type", { text, name }) : { error: "not-set" };
   }
   if (key.kind === "shortcut") return ask("shortcut", { shortcut: key.settings.shortcut ?? SHORTCUTS[0].name, name });
-  return voice(key.kind, name);
+  return voice(key);
 }
 
-async function voice(kind, name) {
-  if (kind === "call") {
-    const reply = await ask("type", { text: "/voice call", name, wait: true });
-    if (reply.error) return reply;
-    if (reply.result && !/started a call|already on a call/i.test(reply.result)) {
-      log(`call: ${reply.result}`);
-      return { error: "call-failed" };
-    }
-    setCall(reply.id, false);
-    return reply;
-  }
-  // Hanging up and muting go to the tab with the call, not to the one currently open.
+async function voice(key) {
   await refreshTabs();
-  const known = tabs.some((tab) => tab.id === call.tab);
-  const muted = known && call.muted;
-  const hangup = kind === "hangup";
-  const word = hangup ? "hangup" : muted ? "unmute" : "mute";
-  const reply = await ask("type", { text: `/voice ${word}`, id: known ? call.tab : undefined, name, wait: true });
+  // A new call starts in the chosen tab or the one in front, the other keys go to an existing call.
+  const tab = key.kind === "call" && !key.settings.tab ? frontTab() : targetOf(key);
+  if (!tab) return { error: "no-tab" };
+  const word = key.kind === "mute" && calls.get(tab.id)?.muted ? "unmute" : key.kind;
+  const reply = await ask("type", { text: `/voice ${word}`, id: tab.id, wait: true });
   if (reply.error) return reply;
-  if (/not on a call/i.test(reply.result ?? "")) {
-    setCall(null, false);
-    return { error: "no-call" };
-  }
-  setCall(hangup ? null : reply.id, !hangup && !muted);
-  return reply;
+  const { calls: next, error } = applyResult(calls, tab.id, word, reply.result);
+  if (error) log(`${word}: ${reply.result}`);
+  setCalls(next);
+  return error ? { error } : reply;
 }
 
 function draw() {
   updateSlots();
-  const front = tabs.filter((tab) => tab.selected).sort((a, b) => a.z - b.z)[0];
+  const front = frontTab();
+  const states = sessions.all();
   for (const [context, key] of keys) {
     let svg;
     if (key.errorUntil > Date.now()) svg = messageKey(key.error);
     else if (key.kind === "usage") svg = usageKey(usage.get(), key.settings.view);
     else if (key.kind === "terminal") {
       const tab = slots.get(context);
-      svg = terminalKey(tab?.name ?? key.settings.tab, { missing: !tab, active: !!tab && tab.id === front?.id });
+      svg = terminalKey(tab?.name ?? key.settings.tab, {
+        missing: !tab, active: !!tab && tab.id === front?.id, ...(tab && tabStatus(tab, markers.get(tab.id), states)),
+      });
     } else if (key.kind === "session" || key.kind === "weekly") svg = gaugeKey(usage.get(), key.kind);
-    else if (key.kind === "call" || key.kind === "hangup") svg = phoneKey(key.kind, key.settings.tab);
-    else if (key.kind === "mute") svg = micKey(call.muted);
+    else if (key.kind === "call" || key.kind === "hangup") {
+      const tab = key.kind === "hangup" ? targetOf(key) : null;
+      svg = phoneKey(key.kind, key.settings.tab || (calls.has(tab?.id) ? tab.name : ""));
+    }
+    else if (key.kind === "mute") {
+      const tab = targetOf(key);
+      svg = micKey(calls.get(tab?.id), tab?.name);
+    }
     else if (key.kind === "shortcut") svg = shortcutKey(SHORTCUTS.find(({ name }) => name === key.settings.shortcut) ?? SHORTCUTS[0]);
     else if (key.confirmUntil > Date.now()) svg = messageKey(["Press", "again"]);
-    else if (key.kind === "command") svg = textKey("/", commandFor(key.settings)?.label);
-    else svg = textKey(">", key.settings.label?.trim() || key.settings.text?.trim());
+    else if (key.kind === "command") {
+      svg = iconKey(key.settings.command ?? COMMANDS[0].name, commandFor(key.settings)?.label);
+    }
+    else svg = iconKey("prompt", key.settings.label?.trim() || key.settings.text?.trim());
     if (svg === key.image) continue;
     key.image = svg;
     send("setImage", context, { image: `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`, target: 0 });
@@ -310,7 +329,11 @@ function draw() {
 function tick() {
   const kinds = new Set([...keys.values()].map((key) => key.kind));
   if (USAGE_KINDS.some((kind) => kinds.has(kind))) usage.read();
-  if (kinds.has("terminal")) refreshTabs().then(draw);
+  if (kinds.has("terminal")) {
+    sessions.poll();
+    followSources().catch((error) => log(`sessions: ${error.message}`));
+  }
+  if (["terminal", "mute", "hangup"].some((kind) => kinds.has(kind))) refreshTabs().then(draw);
   else draw();
 }
 setInterval(tick, TABS_INTERVAL);

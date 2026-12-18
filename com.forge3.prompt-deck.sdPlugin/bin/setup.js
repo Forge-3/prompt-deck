@@ -117,6 +117,12 @@ export async function disconnect(env) {
   rmSync(env.output, { force: true });
 }
 
+// After a plugin update, brings the scripts of a connected environment up to date.
+export async function updateScript(env) {
+  const current = readFileSync(join(scripts, env.script), "utf8");
+  if ((await env.read(`${DIR}/${env.script}`)) !== current) await env.write(`${DIR}/${env.script}`, current);
+}
+
 async function distros(...args) {
   try {
     const names = (await run("wsl.exe", ["--list", "--quiet", ...args])).split(/\r?\n/).map((name) => name.trim());

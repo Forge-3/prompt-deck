@@ -1,4 +1,6 @@
 // Key images as 144x144 SVG.
+import { ICONS } from "./icons.js";
+
 const FONT = `font-family="Segoe UI, Arial, sans-serif"`;
 const ACCENT = "#62b0ff";
 const MUTED = "#9a9a9f";
@@ -10,6 +12,10 @@ const centered = (value, y, size, fill, weight = 600) =>
   text(value, 72, y, size, fill, `font-weight="${weight}" text-anchor="middle"`);
 const svg = (body, background = "#17191d") =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144"><rect width="144" height="144" fill="${background}"/>${body}</svg>`;
+
+// Draws an icon with its center at x, y.
+const icon = (name, x, y, size, stroke, width = 2) =>
+  `<path d="${ICONS[name]}" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" transform="translate(${x - size / 2} ${y - size / 2}) scale(${size / 24})"/>`;
 
 export function messageKey(lines) {
   return svg(lines.map((line, i) => centered(line, 66 + i * 26, 20, "#fff")).join(""), "#6b2a22");
@@ -75,32 +81,40 @@ function wrap(name, width, maxLines) {
   return lines;
 }
 
-export function terminalKey(name, { missing, active }) {
-  if (!name) return svg(centered("–", 80, 28, "#55524f"));
-  const size = name.length <= 10 ? 23 : 19;
-  const lines = wrap(name, size === 23 ? 10 : 12, 3);
-  const top = 84 - (lines.length - 1) * 12;
+const STATES = {
+  busy: { label: "working", color: ACCENT, background: "#17191d" },
+  waiting: { label: "needs you", color: "#ffb020", background: "#4a3408" },
+  idle: { label: "ready", color: "#4cc38a", background: "#17191d" },
+};
+const WAITING = { "permission prompt": "permission?", "input needed": "question", "sandbox request": "permission?", "dialog open": "dialog open" };
+
+export function terminalKey(name, { missing, active, status, waitingFor }) {
+  if (!name) return svg(icon("terminal", 72, 72, 40, "#4a4d55"));
+  const state = STATES[status];
+  const size = name.length <= 10 ? 22 : 18;
+  const lines = wrap(name, size === 22 ? 11 : 13, 2);
+  const label = missing ? "closed" : status === "waiting" ? WAITING[waitingFor] ?? state.label : state?.label;
+  const middle = label ? 89 : 97;
   return svg(
-    text(">_", 14, 34, 22, missing ? "#55524f" : ACCENT, `font-weight="700"`)
-    + lines.map((line, i) => centered(line, top + i * 24, size, missing ? "#77736f" : "#fff")).join("")
-    + (missing ? centered("closed", 134, 14, "#77736f") : "")
-    + (active ? `<rect x="3" y="3" width="138" height="138" rx="16" fill="none" stroke="${ACCENT}" stroke-width="5"/>` : ""));
+    icon(state ? status : "terminal", 72, 38, state ? 44 : 36, missing ? "#4a4d55" : state?.color ?? MUTED)
+    + lines.map((line, i) => centered(line, middle - (lines.length - 1) * 9 + i * 21, size, missing ? "#77736f" : "#fff")).join("")
+    + (label ? centered(label, 128, 16, missing ? "#77736f" : state.color) : "")
+    + (active ? `<rect x="3" y="3" width="138" height="138" rx="16" fill="none" stroke="#fff" stroke-width="4"/>` : ""),
+    missing ? undefined : state?.background);
 }
 
-// Slash Command ("/") and Saved Prompt (">") keys.
-export function textKey(sign, label) {
-  if (!label) return svg(text(sign, 14, 38, 30, ACCENT, `font-weight="700"`) + centered("Set up in", 80, 17, MUTED) + centered("key settings", 102, 17, MUTED));
-  const size = label.length <= 10 ? 23 : 19;
-  const lines = wrap(label, size === 23 ? 10 : 12, 3);
-  return svg(text(sign, 14, 38, 30, ACCENT, `font-weight="700"`)
-    + lines.map((line, i) => centered(line, 92 - (lines.length - 1) * 12 + i * 24, size, "#fff")).join(""));
+// Slash Command and Saved Prompt keys.
+export function iconKey(name, label) {
+  const picture = icon(name in ICONS ? name : "custom", 72, 44, 50, ACCENT);
+  if (!label) return svg(picture + centered("Set up in", 98, 17, MUTED) + centered("key settings", 120, 17, MUTED));
+  const size = label.length <= 10 ? 22 : 18;
+  const lines = wrap(label, size === 22 ? 11 : 13, 2);
+  return svg(picture + lines.map((line, i) => centered(line, 108 - (lines.length - 1) * 8 + i * 22, size, "#fff")).join(""));
 }
 
-export function shortcutKey({ label, keys }) {
-  const width = 24 + keys.length * 9;
-  const lines = wrap(label, 12, 2);
-  return svg(`<rect x="${72 - width / 2}" y="18" width="${width}" height="34" rx="8" fill="#0c0d10" stroke="${ACCENT}" stroke-width="2.5"/>`
-    + centered(keys, 41, 16, ACCENT) + lines.map((line, i) => centered(line, 92 - (lines.length - 1) * 8 + i * 24, 19, "#fff")).join(""));
+export function shortcutKey({ name, label, keys }) {
+  const lines = wrap(label, 13, 1);
+  return svg(icon(name, 72, 42, 48, ACCENT) + centered(lines[0], 100, 18, "#fff") + centered(keys, 126, 15, MUTED));
 }
 
 const PHONE = "M-22 -26c4 -4 9 -4 12 0l6 9c2 4 1 7 -2 10l-4 4c3 7 8 12 15 15l4 -4c3 -3 6 -4 10 -2l9 6c4 3 4 8 0 12c-5 6 -12 8 -19 6c-18 -5 -32 -19 -37 -37c-2 -7 0 -14 6 -19z";
@@ -122,12 +136,13 @@ export function phoneKey(kind, tab) {
     + (tab ? centered(wrap(tab, 16, 1)[0], 137, 13, MUTED) : ""));
 }
 
-// Shows the current state, not what a press will do.
-export function micKey(muted) {
-  const state = muted ? "#ff5a4f" : "#4cc38a";
-  return svg(`<g transform="translate(72 34) scale(.85)" fill="none" stroke="${state}" stroke-linecap="round"><path d="${MIC}" stroke-width="6"/>`
+// Shows the current state of the call in one tab, not what a press will do.
+export function micKey(call, tab) {
+  const muted = call?.muted;
+  const state = !call ? "#77736f" : muted ? "#ff5a4f" : "#4cc38a";
+  return svg(`<g transform="translate(72 46)" fill="none" stroke="${state}" stroke-linecap="round"><path d="${MIC}" stroke-width="6"/>`
     + (muted ? `<path d="M-26 -28L26 22" stroke="#fff" stroke-width="6"/>` : "") + "</g>"
-    + badge
-    + centered(muted ? "Muted" : "Mic on", 127, 19, muted ? state : "#fff")
+    + centered(!call ? "No call" : muted ? "Muted" : "Mic on", 103, 21, !call ? MUTED : muted ? state : "#fff")
+    + (call && tab ? centered(wrap(tab, 15, 1)[0], 127, 15, MUTED) : "")
     + (muted ? `<rect x="3" y="3" width="138" height="138" rx="16" fill="none" stroke="${state}" stroke-width="5"/>` : ""));
 }

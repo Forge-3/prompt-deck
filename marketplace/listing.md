@@ -12,7 +12,7 @@ Submit at https://maker.elgato.com with the package from the GitHub release.
 Prompt Deck puts your Claude Code sessions on your Stream Deck. See how much of your 5-hour and weekly usage limits is left, jump to any Windows Terminal tab by its name, and run commands like /compact or your own prompts with one key. It works with Claude Code on Windows and in WSL.
 
 - Usage as bars or ring charts, with the time left until reset
-- Terminal keys that follow your open tabs, or stay pinned to one tab
+- Terminal keys that show whether Claude Code is working, ready or needs you
 - Slash commands, saved prompts and shortcuts such as interrupt or switch mode
 - Voice call keys: call, mute and hang up
 - Keys type only into an empty prompt, so a draft is never sent by accident
@@ -23,4 +23,4 @@ Free and open source. Unofficial: not affiliated with or endorsed by Anthropic. 
 
 ## Release notes
 
-First release.
+See https://github.com/Forge-3/prompt-deck/releases

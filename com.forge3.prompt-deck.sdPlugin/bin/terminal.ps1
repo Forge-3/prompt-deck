@@ -94,6 +94,25 @@ function Get-Tabs {
   }
 }
 
+# Adds what the screen of the open tab tells: is Claude Code there, is it working, which session is it.
+function Add-Screen($tab) {
+  try {
+    $controls = @($tab.window.FindAll($Scope::Descendants, $isControl))
+    $control = $controls | Where-Object { $_.Current.HasKeyboardFocus } | Select-Object -First 1
+    if (-not $control) { $control = $controls[0] }
+    $lines = @(Get-Lines $control)
+    $end = $lines.Count - 1
+    while ($end -ge 0 -and -not $lines[$end].StartsWith($rule)) { $end-- }
+    if ($end -lt 1) { return }
+    # Everything below the last rule is the status line and the footer.
+    $footer = ($lines[$end..($lines.Count - 1)] | Select-Object -Skip 1) -join "`n"
+    $claude = $null -ne (Get-Prompt $control)
+    if ($footer -cmatch '#([0-9a-f]{6})\b') { $tab | Add-Member marker $matches[1]; $claude = $true }
+    $tab | Add-Member claude $claude
+    $tab | Add-Member busy ($footer.Contains('esc to interrupt'))
+  } catch { }
+}
+
 function Find-Tab($request) {
   $tabs = @(Get-Tabs)
   $hit = $null
@@ -255,7 +274,9 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
     switch ($request.cmd) {
       'list' {
         # Sorted by window handle so that keys do not jump around when the focus changes.
-        $reply.tabs = @(Get-Tabs | Sort-Object hwnd, n | Select-Object id, name, selected, z)
+        $tabs = @(Get-Tabs | Sort-Object hwnd, n)
+        foreach ($tab in $tabs) { if ($tab.selected) { Add-Screen $tab } }
+        $reply.tabs = @($tabs | Select-Object id, name, selected, z, marker, claude, busy)
       }
       'focus' { $tab = Find-Tab $request; [void](Show-Tab $tab); $reply.id = $tab.id }
       'type' { Send-Text $request }

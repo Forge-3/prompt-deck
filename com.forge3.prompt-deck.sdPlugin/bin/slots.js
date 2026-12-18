@@ -1,5 +1,5 @@
 // Decides which terminal tab each Terminal Tab key shows.
-const same = (a, b) => a.localeCompare(b, undefined, { sensitivity: "accent" }) === 0;
+export const same = (a, b) => a.localeCompare(b, undefined, { sensitivity: "accent" }) === 0;
 
 // keys: [{ context, name, order }], tabs: [{ id, name }], previous: Map(context -> tab id).
 // Keys with a chosen name show that tab. The others keep their tab for as long as it is open,

@@ -12,7 +12,7 @@ const { connect, DATA, disconnect, isConnected, windowsEnvironment } =
 const windows = process.platform === "win32";
 
 const INPUT = JSON.stringify({
-  cwd: "C:\\Zażółć", model: { id: "m" },
+  session_id: "d4fe1b77-cca2-45a0-9acf-c3dd8a40d914", cwd: "C:\\Zażółć", model: { id: "m" },
   rate_limits: { five_hour: { used_percentage: 23.5, resets_at: 1738425600 }, seven_day: { used_percentage: 41.2, resets_at: 1738857600 } },
   vim: { mode: "NORMAL" },
 }, null, 1);
@@ -37,7 +37,7 @@ const shells = windows
 const statusLine = (command, [shell, ...args], input = INPUT) => {
   const env = { ...process.env };
   delete env.MSYSTEM;
-  return execFileSync(shell, [...args, command], { input, env, encoding: "utf8" }).trim();
+  return execFileSync(shell, [...args, command], { input, env, encoding: "utf8" }).replace(/\u001b\[\d*m/g, "").trim();
 };
 
 test("connect saves only rate limits and prints them", async () => {
@@ -47,7 +47,7 @@ test("connect saves only rate limits and prints them", async () => {
   assert.equal(await isConnected(env), true);
   for (const shell of shells) {
     writeFileSync(env.output, "");
-    assert.equal(statusLine(read().statusLine.command, shell), "5h 23%  7d 41%");
+    assert.equal(statusLine(read().statusLine.command, shell), "5h 23%  7d 41%  #d4fe1b");
     assert.deepEqual(JSON.parse(readFileSync(env.output, "utf8")), JSON.parse(INPUT).rate_limits);
     assert.equal(statusLine(read().statusLine.command, shell, '{"cwd":"/"}'), "");
     assert.deepEqual(JSON.parse(readFileSync(env.output, "utf8")), JSON.parse(INPUT).rate_limits);
@@ -68,7 +68,7 @@ test("an existing status line keeps working and is restored", async () => {
     await connect(env);
     await connect(env); // connecting twice must not treat our own script as the previous one
     assert.equal(read().statusLine.padding, 2);
-    assert.equal(statusLine(read().statusLine.command, shell), "mine ' NORMAL");
+    assert.equal(statusLine(read().statusLine.command, shell), "mine ' NORMAL  #d4fe1b");
     await disconnect(env);
     assert.deepEqual(read().statusLine, previous);
   }

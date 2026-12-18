@@ -1,13 +1,13 @@
 const ANY_TAB = "Without a chosen tab, it goes to the tab that is in front. The prompt there must be empty.";
 const HINTS = {
   usage: "", session: "", weekly: "",
-  terminal: "Automatic keys show the open tabs in order. Choose a name to pin this key to one tab.",
+  terminal: "Automatic keys show the open tabs in order. Choose a name to pin this key to one tab. To see what Claude Code is doing in every tab, press Connect on a usage key and open each tab once.",
   command: `Runs the command in a tab with Claude Code. ${ANY_TAB}`,
   prompt: `Sends one line of up to 300 characters. ${ANY_TAB}`,
   shortcut: "Presses the shortcut in a tab with Claude Code. Without a chosen tab, it goes to the tab that is in front.",
   call: "Types /voice call. Without a chosen tab, the call starts in the tab that is in front.",
-  hangup: "Hangs up in the tab where the call was started with this plugin.",
-  mute: "Mutes the tab where the call was started with this plugin. Changes made in the terminal are not shown here.",
+  hangup: "Hangs up the call in the tab in front, or the latest call when that tab has none.",
+  mute: "Every tab has its own microphone. The key shows and changes the call in the tab in front, or the latest call when that tab has none. Changes made in the terminal are not shown here.",
 };
 const STATES = { connected: "Disconnect", available: "Connect", stopped: "Connect" };
 const $ = (id) => document.getElementById(id);
