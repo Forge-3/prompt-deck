@@ -4,6 +4,9 @@ updates:
     directory: /
     schedule: { interval: monthly }
     groups: { development: { patterns: ["*"] } }
+    ignore: # the types follow the Node.js version inside Stream Deck
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
