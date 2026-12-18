@@ -53,8 +53,7 @@ You need Windows 10 or 11, Stream Deck 7.1 or newer and Windows Terminal.
   different dictation key. The text is not sent by itself, unless you set `autoSubmit` in Claude Code.
 - Usage updates only while you use Claude Code on this computer. Use the same account in Windows and WSL,
   otherwise the numbers of both accounts get mixed.
-- The `/voice call` commands are not covered by the Claude Code documentation and may change. Finding the prompt,
-  typing and reading the answer were tested in Claude Code; muting and hanging up only in a simulated call.
+- The `/voice call` commands are not covered by the Claude Code documentation and may change.
 - The call and microphone keys remember what they did themselves, per tab. A change made in the terminal shows up
   after the next press.
 - Session states of Claude Code installed on Windows were not tested with a real installation.
