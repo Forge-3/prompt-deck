@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyResult, voiceTarget } from "../src/plugin/calls.ts";
+import { applyResult, voiceTarget, voiceWord } from "../src/plugin/calls.ts";
 import { COMMANDS, SHORTCUTS } from "../src/plugin/commands.ts";
 import { isIcon } from "../src/plugin/icons.ts";
 import { dictateKey, micKey, terminalKey } from "../src/plugin/render.ts";
@@ -56,4 +56,13 @@ test("the dictation key is green only while Claude Code listens", () => {
   assert.match(dictateKey("listening", "api"), />Listening</);
   assert.match(dictateKey("ready"), />Hold to talk</);
   assert.notEqual(dictateKey("starting"), dictateKey("listening"));
+});
+
+test("the call and microphone keys are toggles", () => {
+  const call = { muted: false, at: 1 };
+  assert.equal(voiceWord("call", undefined), "call");
+  assert.equal(voiceWord("call", call), "hangup");
+  assert.equal(voiceWord("hangup", undefined), "hangup");
+  assert.equal(voiceWord("mute", call), "mute");
+  assert.equal(voiceWord("mute", { ...call, muted: true }), "unmute");
 });

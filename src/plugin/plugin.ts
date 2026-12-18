@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { applyResult, type VoiceWord, voiceTarget } from "./calls.ts";
+import { applyResult, voiceTarget, voiceWord } from "./calls.ts";
 import { COMMANDS, commandFor, DEFAULT_COMMAND, SHORTCUTS, shortcutFor } from "./commands.ts";
 import { dictateKey, iconKey, messageKey, micKey, phoneKey, shortcutKey, terminalKey, usageKey } from "./render.ts";
 import { createSessions, tabStatus } from "./sessions.ts";
@@ -252,7 +252,10 @@ function setCalls(next: Calls) {
   calls = next;
   send("setGlobalSettings", arg("-pluginUUID"), { calls: [...calls] });
 }
-const targetOf = (key: Key) => voiceTarget(calls, tabs, frontTab(), key.settings.tab, same);
+// The call key belongs to the tab in front, so that every tab can have its own call.
+// The other voice keys fall back to the latest call.
+const targetOf = (key: Key) =>
+  key.kind === "call" && !key.settings.tab ? frontTab() : voiceTarget(calls, tabs, frontTab(), key.settings.tab, same);
 
 const USAGE_KINDS: ReadonlySet<Kind> = new Set<Kind>(["usage", "session", "weekly"]);
 let typing = false;
@@ -316,15 +319,16 @@ async function type(key: Key): Promise<Reply | null> {
     return text ? ask("type", { text, name }) : { error: "not-set" };
   }
   if (key.kind === "shortcut") return ask("shortcut", { shortcut: shortcutFor(key.settings).name, name });
-  return voice(key);
+  const { kind } = key;
+  if (kind === "call" || kind === "hangup" || kind === "mute") return voice({ ...key, kind });
+  return { error: "not-set" };
 }
 
-async function voice(key: Key): Promise<Reply> {
+async function voice(key: Key & { kind: "call" | "hangup" | "mute" }): Promise<Reply> {
   await refreshTabs();
-  // A new call starts in the chosen tab or the one in front, the other keys go to an existing call.
-  const tab = key.kind === "call" && !key.settings.tab ? frontTab() : targetOf(key);
+  const tab = targetOf(key);
   if (!tab) return { error: "no-tab" };
-  const word: VoiceWord = key.kind === "call" || key.kind === "hangup" ? key.kind : calls.get(tab.id)?.muted ? "unmute" : "mute";
+  const word = voiceWord(key.kind, calls.get(tab.id));
   const reply = await ask("type", { text: `/voice ${word}`, id: tab.id, wait: true });
   if (reply.error) return reply;
   const { calls: next, error } = applyResult(calls, tab.id, word, reply.result);
@@ -390,8 +394,8 @@ function draw() {
       const active = dictation?.context === context ? dictation : null;
       svg = dictateKey(active?.listening ? "listening" : active ? "starting" : "ready", active?.tab ?? key.settings.tab);
     } else if (key.kind === "call" || key.kind === "hangup") {
-      const tab = key.kind === "hangup" ? targetOf(key) : null;
-      svg = phoneKey(key.kind, key.settings.tab || (tab && calls.has(tab.id) ? tab.name : ""));
+      const tab = targetOf(key);
+      svg = phoneKey(key.kind === "hangup" || (tab && calls.has(tab.id)) ? "hangup" : "call", key.settings.tab || (tab && calls.has(tab.id) ? tab.name : ""));
     } else if (key.kind === "mute") {
       const tab = targetOf(key);
       svg = micKey(tab && calls.get(tab.id), tab?.name);
@@ -413,7 +417,7 @@ function tick() {
     sessions.poll();
     followSources().catch((error: unknown) => log(`sessions: ${messageOf(error)}`));
   }
-  if (dictation || (["terminal", "mute", "hangup"] as const).some((kind) => kinds.has(kind))) refreshTabs().then(draw);
+  if (dictation || (["terminal", "call", "mute", "hangup"] as const).some((kind) => kinds.has(kind))) refreshTabs().then(draw);
   else draw();
 }
 setInterval(tick, TABS_INTERVAL);

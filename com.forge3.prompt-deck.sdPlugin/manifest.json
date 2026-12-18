@@ -152,10 +152,10 @@
       ]
     },
     {
-      "Name": "Start Voice Call",
+      "Name": "Voice Call",
       "UUID": "com.forge3.prompt-deck.call",
       "Icon": "imgs/call",
-      "Tooltip": "Types /voice call in a terminal tab running Claude Code.",
+      "Tooltip": "Starts a voice call with Claude Code in a terminal tab, or hangs up.",
       "PropertyInspectorPath": "ui/settings.html",
       "Controllers": [
         "Keypad"
@@ -181,7 +181,8 @@
         {
           "Image": "imgs/key"
         }
-      ]
+      ],
+      "VisibleInActionsList": false
     },
     {
       "Name": "Toggle Microphone",

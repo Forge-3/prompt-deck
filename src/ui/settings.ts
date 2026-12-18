@@ -18,7 +18,7 @@ const HINTS: Record<string, string> = {
   prompt: `Sends one line of up to 300 characters. ${ANY_TAB}`,
   shortcut: "Presses the shortcut in a tab with Claude Code. Without a chosen tab, it goes to the tab that is in front.",
   dictate: "Hold the key and speak, then let go. It holds the space bar in a tab with Claude Code, so turn on dictation there once with /voice hold. The text stays in the prompt for you to check and send. Without a chosen tab, it goes to the tab that is in front.",
-  call: "Types /voice call. Without a chosen tab, the call starts in the tab that is in front.",
+  call: "Starts a call, and hangs up when the tab has one. Without a chosen tab, it follows the tab that is in front. A call that you start or end in the terminal is noticed at the next press.",
   hangup: "Hangs up the call in the tab in front, or the latest call when that tab has none.",
   mute: "Every tab has its own microphone. The key shows and changes the call in the tab in front, or the latest call when that tab has none. Changes made in the terminal are not shown here.",
 };

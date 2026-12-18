@@ -15,7 +15,7 @@ Prompt Deck puts your Claude Code sessions on your Stream Deck. See how much of 
 - Terminal keys that show whether Claude Code is working, ready or needs you
 - Slash commands, saved prompts and shortcuts such as interrupt or switch mode
 - Hold to Talk: hold the key and dictate your prompt
-- Voice call keys: call, mute and hang up
+- Voice calls: one key to call and hang up, one for the microphone
 - Keys type only into an empty prompt, so a draft is never sent by accident
 
 Requirements: Windows 10 or 11, Windows Terminal and Claude Code. Usage keys need a Claude Pro, Max or Ultra plan and a one-time Connect step in the key settings, which adds a status line to Claude Code.

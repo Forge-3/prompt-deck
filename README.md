@@ -14,7 +14,7 @@ It works with Claude Code installed on Windows and inside WSL.
 | Saved Prompt | Sends a prompt you wrote once in the key settings |
 | Shortcut | Interrupt, switch mode, task list, background, stash prompt, switch model |
 | Hold to Talk | Push-to-talk dictation: hold the key and speak, and your words appear in the prompt |
-| Start Voice Call, Hang Up | Types `/voice call` or `/voice hangup` |
+| Voice Call | One key that starts a call with `/voice call` and ends it with `/voice hangup`; every tab has its own |
 | Toggle Microphone | Types `/voice mute` or `/voice unmute` and shows the state; every tab has its own |
 
 ## Install
@@ -55,7 +55,8 @@ You need Windows 10 or 11, Stream Deck 7.1 or newer and Windows Terminal.
   otherwise the numbers of both accounts get mixed.
 - The `/voice call` commands are not covered by the Claude Code documentation and may change. Finding the prompt,
   typing and reading the answer were tested in Claude Code; muting and hanging up only in a simulated call.
-- The microphone key remembers what it did itself, per tab. It does not notice a change made in the terminal.
+- The call and microphone keys remember what they did themselves, per tab. A change made in the terminal shows up
+  after the next press.
 - Session states of Claude Code installed on Windows were not tested with a real installation.
 - A custom `CLAUDE_CONFIG_DIR` is not supported.
 

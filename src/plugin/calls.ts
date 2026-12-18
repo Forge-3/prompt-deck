@@ -17,6 +17,12 @@ export function voiceTarget<T extends Pick<Tab, "id" | "name">>(
 
 export type VoiceWord = "call" | "hangup" | "mute" | "unmute";
 
+// What a voice key types. The call and microphone keys are toggles.
+export function voiceWord(kind: "call" | "hangup" | "mute", call: Call | undefined): VoiceWord {
+  if (kind === "mute") return call?.muted ? "unmute" : "mute";
+  return kind === "call" && !call ? "call" : "hangup";
+}
+
 // Claude Code's own answer decides. Without one (Claude is busy) the command is assumed to have worked.
 export function applyResult(
   calls: Calls, tabId: string, word: VoiceWord, result: string | null | undefined, now = Date.now(),
