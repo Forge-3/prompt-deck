@@ -3,6 +3,10 @@
 A free, open-source Stream Deck plugin for people who run Claude Code in Windows Terminal.
 It works with Claude Code installed on Windows and inside WSL.
 
+![Prompt Deck on a Stream Deck XL: dictation, voice call, usage limits and terminal tabs](marketplace/photo.jpg)
+
+The three blue keys in the photo belong to another plugin.
+
 ![Usage keys](marketplace/gallery-1-usage.png)
 
 | Action | What it does |
