@@ -82,6 +82,9 @@ You need Node.js 24 or newer. The plugin is strict TypeScript, compiled with `ts
 | `com.forge3.prompt-deck.sdPlugin/bin/terminal.ps1` | Lists and focuses tabs, types text and shortcuts, holds the space bar |
 | `com.forge3.prompt-deck.sdPlugin/statusline/` | Scripts that Claude Code runs |
 
+Stream Deck silently ignores a package with the version that is already installed, so raise the version before you
+install a new build.
+
 ### Releasing
 
 Every push and pull request is checked on Linux and Windows. To publish a version:
@@ -92,7 +95,7 @@ Every push and pull request is checked on Linux and Windows. To publish a versio
    creates the release.
 
 Check that a downloaded package was built here with
-`gh attestation verify com.forge3.prompt-deck.streamDeckPlugin --repo Forge-3/prompt-deck` (from 1.3.0).
+`gh attestation verify com.forge3.prompt-deck.streamDeckPlugin --repo Forge-3/prompt-deck` (from 1.3.1).
 
 ## License
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.3.0
+## 1.3.1
 
 - New **Hold to Talk** key: hold it and speak, and Claude Code writes your words into the prompt. Turn on dictation in Claude Code once with `/voice hold`.
 - The call key is now a toggle: it starts a call and hangs up. A separate Hang Up key that you already use keeps working.
