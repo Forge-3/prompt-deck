@@ -1,0 +1,140 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "Name": "Prompt Deck",
+  "Version": "1.0.0.0",
+  "Author": "Forge3",
+  "UUID": "com.forge3.prompt-deck",
+  "Description": "Usage limits, Windows Terminal tabs and voice calls for Claude Code. Unofficial, not affiliated with Anthropic.",
+  "Category": "Prompt Deck",
+  "CategoryIcon": "imgs/terminal",
+  "Icon": "imgs/plugin",
+  "CodePath": "bin/plugin.js",
+  "SDKVersion": 3,
+  "Software": {
+    "MinimumVersion": "7.1"
+  },
+  "OS": [
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Nodejs": {
+    "Version": "24"
+  },
+  "Actions": [
+    {
+      "Name": "Usage",
+      "UUID": "com.forge3.prompt-deck.usage",
+      "Icon": "imgs/usage",
+      "Tooltip": "5-hour and weekly usage limits on one key.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/key"
+        }
+      ]
+    },
+    {
+      "Name": "5-Hour Usage",
+      "UUID": "com.forge3.prompt-deck.session",
+      "Icon": "imgs/ring",
+      "Tooltip": "Ring chart of the 5-hour usage limit.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/key"
+        }
+      ]
+    },
+    {
+      "Name": "Weekly Usage",
+      "UUID": "com.forge3.prompt-deck.weekly",
+      "Icon": "imgs/ring",
+      "Tooltip": "Ring chart of the weekly usage limit.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/key"
+        }
+      ]
+    },
+    {
+      "Name": "Terminal Tab",
+      "UUID": "com.forge3.prompt-deck.terminal",
+      "Icon": "imgs/terminal",
+      "Tooltip": "Shows a Windows Terminal tab by name and switches to it.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/key"
+        }
+      ]
+    },
+    {
+      "Name": "Start Voice Call",
+      "UUID": "com.forge3.prompt-deck.call",
+      "Icon": "imgs/call",
+      "Tooltip": "Types /voice call in a terminal tab running Claude Code.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/key"
+        }
+      ]
+    },
+    {
+      "Name": "Hang Up",
+      "UUID": "com.forge3.prompt-deck.hangup",
+      "Icon": "imgs/hangup",
+      "Tooltip": "Types /voice hangup in the tab with the call.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/key"
+        }
+      ]
+    },
+    {
+      "Name": "Toggle Microphone",
+      "UUID": "com.forge3.prompt-deck.mute",
+      "Icon": "imgs/mic",
+      "Tooltip": "Mutes or unmutes the call and shows the current state.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/key"
+        }
+      ]
+    }
+  ],
+  "URL": "https://github.com/Forge-3/prompt-deck"
+}

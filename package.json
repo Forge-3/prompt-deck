@@ -1,0 +1,12 @@
+{
+  "name": "prompt-deck",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test",
+    "validate": "npx --yes @elgato/cli@1.10.7 validate com.forge3.prompt-deck.sdPlugin",
+    "pack": "npx --yes @elgato/cli@1.10.7 pack -f -o dist com.forge3.prompt-deck.sdPlugin"
+  }
+}

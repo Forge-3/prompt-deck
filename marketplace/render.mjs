@@ -1,0 +1,26 @@
+// Writes the HTML pages that the Marketplace images are screenshots of.
+// Usage: node marketplace/render.mjs <output folder>
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { gaugeKey, micKey, phoneKey, terminalKey, usageKey } from "../com.forge3.prompt-deck.sdPlugin/bin/render.js";
+
+const now = 0;
+const usage = {
+  session: { percent: 42, resetsAt: (2 * 60 + 35) * 60_000 },
+  weekly: { percent: 76, resetsAt: (3 * 24 + 4) * 3_600_000 },
+};
+const tab = (name, active = false) => terminalKey(name, { missing: false, active });
+const all = {
+  usage: usageKey(usage, "both", now), session: gaugeKey(usage, "session", now), weekly: gaugeKey(usage, "weekly", now),
+};
+const page = (title, size, keys) => `<!DOCTYPE html><meta charset="utf-8"><style>
+body{margin:0;width:1920px;height:960px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:80px;background:#0c0d10;color:#fff;font:600 76px "Segoe UI",sans-serif}
+div{display:flex;flex-wrap:wrap;justify-content:center;gap:40px;max-width:1800px}
+svg{width:${size}px;height:${size}px;border-radius:${size / 8}px}</style>${title}<div>${keys.join("")}</div>`;
+const pages = {
+  "thumbnail": page("Prompt Deck", 340, [all.session, tab("website", true), phoneKey("call"), micKey(false)]),
+  "gallery-1-usage": page("Your usage limits at a glance", 440, [all.usage, all.session, all.weekly]),
+  "gallery-2-tabs": page("Jump to any terminal tab", 340, [tab("website", true), tab("api"), tab("mobile-app"), tab("docs")]),
+  "gallery-3-voice": page("Voice calls on one key", 340, [phoneKey("call"), micKey(false), micKey(true), phoneKey("hangup")]),
+};
+for (const [name, html] of Object.entries(pages)) writeFileSync(join(process.argv[2], `${name}.html`), html);

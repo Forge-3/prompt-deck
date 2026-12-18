@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src ws://127.0.0.1:*">
+<style>
+  body { margin: 12px; background: #2d2d2d; color: #d8d8d8; font: 12px "Segoe UI", sans-serif; }
+  label, h2 { display: block; margin: 0 0 6px; font: inherit; }
+  select { width: 100%; margin-bottom: 12px; padding: 6px; background: #3d3d3d; color: #fff; border: 1px solid #555; border-radius: 4px; }
+  p { color: #b0b0b0; line-height: 1.5; }
+  button { padding: 4px 12px; background: #4a4a4a; color: #fff; border: 1px solid #666; border-radius: 4px; }
+  .source { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
+  #error { color: #ff8a80; }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+<div id="choice" hidden><label for="field" id="label"></label><select id="field"></select></div>
+<div id="usage" hidden>
+  <h2>Usage data from Claude Code</h2>
+  <div id="sources">Looking for Claude Code…</div>
+  <p id="error" role="alert" hidden></p>
+  <p>Connect adds a status line to Claude Code's settings.json. An existing status line keeps working, and Disconnect restores it.
+  Numbers appear after the next reply in Claude Code (Pro, Max or Ultra plan).</p>
+</div>
+<p id="hint"></p>
+<script src="settings.js"></script>
+</body>
+</html>
