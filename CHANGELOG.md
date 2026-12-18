@@ -4,6 +4,7 @@
 
 - New **Hold to Talk** key: hold it and speak, and Claude Code writes your words into the prompt. Turn on dictation in Claude Code once with `/voice hold`.
 - The source is now strict TypeScript, and packages are built and published by GitHub Actions.
+- Fixed: an update could fail with "The process cannot access the file".
 
 ## 1.2.0
 

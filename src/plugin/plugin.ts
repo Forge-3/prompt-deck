@@ -1,6 +1,7 @@
 // Prompt Deck: a Stream Deck plugin without runtime dependencies.
 // The only network connection is the local WebSocket to the Stream Deck app.
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
@@ -14,6 +15,8 @@ import { type Call, type Calls, messageOf, type Settings, type Tab } from "./typ
 import { createUsage } from "./usage.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
+// Child processes inherit this folder. Inside the plugin folder they would block an update of the plugin.
+process.chdir(homedir());
 const UUID = "com.forge3.prompt-deck.";
 const TABS_INTERVAL = 2_000;
 const SOURCES_INTERVAL = 60_000;
