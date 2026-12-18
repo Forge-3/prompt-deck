@@ -1,3 +1,7 @@
 node_modules/
 dist/
 logs/
+
+# Written by "npm run build"
+*.sdPlugin/bin/*.js
+*.sdPlugin/ui/*.js

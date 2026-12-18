@@ -4,11 +4,13 @@ import { mkdirSync, mkdtempSync, readFileSync, existsSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import type { Environment } from "../src/plugin/setup.ts";
 
 const temp = mkdtempSync(join(tmpdir(), "prompt-deck-"));
 process.env.LOCALAPPDATA = join(temp, "Local App Data");
 const { connect, DATA, disconnect, isConnected, windowsEnvironment } =
-  await import("../com.forge3.prompt-deck.sdPlugin/bin/setup.js");
+  await import("../src/plugin/setup.ts");
+const scripts = join(import.meta.dirname, "../com.forge3.prompt-deck.sdPlugin/statusline");
 const windows = process.platform === "win32";
 
 const INPUT = JSON.stringify({
@@ -18,23 +20,25 @@ const INPUT = JSON.stringify({
 }, null, 1);
 
 let count = 0;
-function environment(settings) {
+interface Saved { model?: string; statusLine: { type: string; command: string; padding?: number } }
+function environment(settings?: string) {
   const home = join(temp, `home dir ${++count}`);
   const file = join(home, ".claude", "settings.json");
   mkdirSync(join(home, ".claude"), { recursive: true });
   if (settings !== undefined) writeFileSync(file, settings);
-  const env = windowsEnvironment(home);
+  const env: Environment = { ...windowsEnvironment(home), source: join(scripts, "statusline.ps1") };
   if (!windows) {
     // The same code paths with the shell script, without needing WSL.
     const dir = join(home, ".claude", "prompt-deck");
-    Object.assign(env, { script: "statusline.sh", command: `sh "${dir}/statusline.sh"`, linuxOutput: async () => env.output });
+    Object.assign(env, { script: "statusline.sh", source: join(scripts, "statusline.sh"), command: `sh "${dir}/statusline.sh"`, linuxOutput: async () => env.output });
   }
-  return { env, file, read: () => JSON.parse(readFileSync(file, "utf8")) };
+  return { env, file, read: () => JSON.parse(readFileSync(file, "utf8")) as Saved };
 }
-const shells = windows
-  ? [["C:\\Program Files\\Git\\bin\\bash.exe", "-c"], ["powershell.exe", "-NoProfile", "-Command"]].filter(([exe]) => !exe.includes("\\") || existsSync(exe))
+type Shell = [exe: string, ...args: string[]];
+const shells: Shell[] = windows
+  ? ([["C:\\Program Files\\Git\\bin\\bash.exe", "-c"], ["powershell.exe", "-NoProfile", "-Command"]] satisfies Shell[]).filter(([exe]) => !exe.includes("\\") || existsSync(exe))
   : [["sh", "-c"]];
-const statusLine = (command, [shell, ...args], input = INPUT) => {
+const statusLine = (command: string, [shell, ...args]: Shell, input = INPUT) => {
   const env = { ...process.env };
   delete env.MSYSTEM;
   return execFileSync(shell, [...args, command], { input, env, encoding: "utf8" }).replace(/\u001b\[\d*m/g, "").trim();

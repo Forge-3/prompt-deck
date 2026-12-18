@@ -1,12 +1,24 @@
 {
   "name": "prompt-deck",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
   "type": "module",
   "license": "MIT",
   "scripts": {
+    "build": "tsc -p src/plugin && tsc -p src/ui",
+    "typecheck": "tsc",
     "test": "node --test",
-    "validate": "npx --yes @elgato/cli@1.10.7 validate com.forge3.prompt-deck.sdPlugin",
-    "pack": "npx --yes @elgato/cli@1.10.7 pack -f -o dist com.forge3.prompt-deck.sdPlugin"
+    "validate": "streamdeck validate --no-update-check com.forge3.prompt-deck.sdPlugin",
+    "pack": "streamdeck pack --no-update-check -f -o dist com.forge3.prompt-deck.sdPlugin",
+    "check": "npm run typecheck && npm test && npm run build && npm run validate && node scripts/version.ts --check",
+    "version": "node scripts/version.ts && git add com.forge3.prompt-deck.sdPlugin/manifest.json"
+  },
+  "devDependencies": {
+    "@elgato/cli": "1.10.7",
+    "@types/node": "24.19.5",
+    "typescript": "7.1.2"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }

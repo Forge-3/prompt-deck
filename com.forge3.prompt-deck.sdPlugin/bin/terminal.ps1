@@ -1,5 +1,6 @@
 # Long-running helper. Reads one JSON request per line on stdin, writes one JSON reply per line.
-# No network access. Types only into a visible, empty Claude Code prompt, one line at a time.
+# No network access. Types only into a visible, empty Claude Code prompt, one line at a time,
+# and holds the space bar there for dictation.
 # Keep this file ASCII: Windows PowerShell 5.1 misreads UTF-8 without a BOM.
 $ErrorActionPreference = 'Stop'
 $utf8 = New-Object Text.UTF8Encoding $false
@@ -42,6 +43,34 @@ public static class Native {
     }
     return Send(a);
   }
+  // Holds a key down the way a keyboard does, by repeating it, until HoldStop.
+  // Stops by itself when another window comes to the front, so that nothing is typed there.
+  static volatile bool holding;
+  static System.Threading.Thread holder;
+  public static bool Holding { get { return holding; } }
+  public static bool HoldStart(ushort vk, IntPtr window) {
+    HoldStop();
+    ushort scan = (ushort)MapVirtualKey(vk, 0);
+    if (!Send(Key(vk, scan, 0))) return false;
+    holding = true;
+    holder = new System.Threading.Thread(() => {
+      DateTime end = DateTime.UtcNow.AddMinutes(10);
+      while (holding && DateTime.UtcNow < end) {
+        System.Threading.Thread.Sleep(30);
+        if (!holding || GetForegroundWindow() != window || !Send(Key(vk, scan, 0))) break;
+      }
+      holding = false;
+      Send(Key(vk, scan, 2));
+    });
+    holder.IsBackground = true;
+    holder.Start();
+    return true;
+  }
+  public static void HoldStop() {
+    holding = false;
+    if (holder != null) holder.Join();
+    holder = null;
+  }
   public static bool Activate(IntPtr h) {
     if (IsIconic(h)) ShowWindow(h, 9);
     for (int i = 0; i < 60; i++) {
@@ -70,6 +99,7 @@ $textPattern = [Windows.Automation.TextPattern]::Pattern
 $arrows = @([char]0x276F, [char]'>')
 $rule = [string][char]0x2500 * 3
 $result = [string][char]0x23BF
+$listening = 'listening' + [char]0x2026
 $endpoint = [Windows.Automation.Text.TextPatternRangeEndpoint]
 $shortcuts = @{
   interrupt = @(0x1B); mode = @(0x10, 0x09); todos = @(0x11, 0x54)
@@ -126,13 +156,18 @@ function Find-Tab($request) {
 function Show-Tab($tab) {
   if (-not [Native]::Activate([IntPtr]$tab.hwnd)) { throw 'no-focus' }
   $pattern = $tab.element.GetCurrentPattern($selection)
-  if (-not $pattern.Current.IsSelected) { $pattern.Select() }
+  $switched = -not $pattern.Current.IsSelected
+  if ($switched) { $pattern.Select() }
   for ($i = 0; $i -lt 50; $i++) {
     if ($pattern.Current.IsSelected) {
       $controls = @($tab.window.FindAll($Scope::Descendants, $isControl))
       # With split panes keep whichever pane already has the focus.
       $control = $controls | Where-Object { $_.Current.HasKeyboardFocus } | Select-Object -First 1
-      if ($control) { return $control }
+      if ($control) {
+        # Windows Terminal reports the focus a moment before keys really go to the new tab.
+        if ($switched) { Start-Sleep -Milliseconds 100 }
+        return $control
+      }
       if ($controls.Count -gt 0 -and $i % 5 -eq 0) { try { $controls[0].SetFocus() } catch { } }
     }
     Start-Sleep -Milliseconds 20
@@ -266,6 +301,19 @@ function Send-Shortcut($request) {
   $reply.id = $tab.id
 }
 
+# Push-to-talk: Claude Code records while the space bar is held. Reports whether it says so on screen.
+function Start-Dictation($request) {
+  $tab, $control, $prompt = Open-Prompt $request
+  Assert-Target $tab $control
+  if (-not [Native]::HoldStart(0x20, [IntPtr]$tab.hwnd)) { throw 'blocked' }
+  $reply.id = $tab.id
+  $reply.listening = $false
+  for ($i = 0; $i -lt 30 -and [Native]::Holding; $i++) {
+    Start-Sleep -Milliseconds 50
+    if ((Get-Lines $control) -cmatch $listening) { $reply.listening = $true; return }
+  }
+}
+
 while ($null -ne ($line = [Console]::In.ReadLine())) {
   $reply = @{ rid = $null }
   try {
@@ -276,13 +324,17 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
         # Sorted by window handle so that keys do not jump around when the focus changes.
         $tabs = @(Get-Tabs | Sort-Object hwnd, n)
         foreach ($tab in $tabs) { if ($tab.selected) { Add-Screen $tab } }
+        $reply.holding = [Native]::Holding
         $reply.tabs = @($tabs | Select-Object id, name, selected, z, marker, claude, busy)
       }
       'focus' { $tab = Find-Tab $request; [void](Show-Tab $tab); $reply.id = $tab.id }
       'type' { Send-Text $request }
       'shortcut' { Send-Shortcut $request }
+      'hold' { Start-Dictation $request }
+      'release' { [Native]::HoldStop() }
       default { throw 'bad-cmd' }
     }
   } catch { $reply.error = $_.Exception.Message }
   [Console]::Out.WriteLine((ConvertTo-Json $reply -Compress -Depth 4))
 }
+[Native]::HoldStop()

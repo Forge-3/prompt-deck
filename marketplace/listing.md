@@ -14,6 +14,7 @@ Prompt Deck puts your Claude Code sessions on your Stream Deck. See how much of 
 - Usage as bars or ring charts, with the time left until reset
 - Terminal keys that show whether Claude Code is working, ready or needs you
 - Slash commands, saved prompts and shortcuts such as interrupt or switch mode
+- Hold to Talk: hold the key and dictate your prompt
 - Voice call keys: call, mute and hang up
 - Keys type only into an empty prompt, so a draft is never sent by accident
 

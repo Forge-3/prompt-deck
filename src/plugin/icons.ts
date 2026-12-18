@@ -32,9 +32,12 @@ export const ICONS = {
   todos: "M4 6l1.500 1.500L8 5M4 12l1.500 1.500L8 11M4 18l1.500 1.500L8 17M12 6h8M12 12h8M12 18h8",
   stash: "M12 3v10M8 9l4 4 4-4M4 14v6h16v-6",
   prompt: "M4 4h16v12h-9l-4 4v-4H4z",
+  mic: "M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4M9 21h6",
   // Terminal states
   terminal: "M5 6l6 6-6 6M13 18h7",
   busy: "M12 3v4M12 17v4M3 12h4M17 12h4M5.600 5.600l2.900 2.900M15.500 15.500l2.900 2.900M5.600 18.400l2.900-2.900M15.500 8.500l2.900-2.900",
   waiting: "M12 3l10 18H2zM12 10v5M12 18v.01",
   idle: `${CIRCLE}M8 12l3 3 5-6`,
 };
+export type IconName = keyof typeof ICONS;
+export const isIcon = (name: string): name is IconName => Object.hasOwn(ICONS, name);

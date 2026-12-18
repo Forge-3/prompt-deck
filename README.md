@@ -13,6 +13,7 @@ It works with Claude Code installed on Windows and inside WSL.
 | Slash Command | Runs a command such as `/compact`, `/context` or `/code-review`, or one you type in |
 | Saved Prompt | Sends a prompt you wrote once in the key settings |
 | Shortcut | Interrupt, switch mode, task list, background, stash prompt, switch model |
+| Hold to Talk | Push-to-talk dictation: hold the key and speak, and your words appear in the prompt |
 | Start Voice Call, Hang Up | Types `/voice call` or `/voice hangup` |
 | Toggle Microphone | Types `/voice mute` or `/voice unmute` and shows the state; every tab has its own |
 
@@ -26,6 +27,8 @@ You need Windows 10 or 11, Stream Deck 7.1 or newer and Windows Terminal.
    Numbers appear after the next reply in Claude Code (Pro, Max or Ultra plan).
 4. Connect also lets the terminal keys follow tabs in the background. Open each tab once after it has
    shown its status line, so that the plugin learns which session runs in it.
+5. For Hold to Talk, run `/voice hold` once in Claude Code to turn on
+   [dictation](https://code.claude.com/docs/en/voice-dictation).
 
 ## What it changes and reads
 
@@ -41,9 +44,13 @@ You need Windows 10 or 11, Stream Deck 7.1 or newer and Windows Terminal.
 - Keys that type read the visible text of the target tab. They type only what the key is set to,
   only into an empty Claude Code prompt, and press Enter only once the terminal shows exactly that text.
   `/clear` needs a second press.
+- Hold to Talk holds the space bar in the target tab, like your keyboard would. It lets go when you release the key or
+  when another window comes to the front. The plugin does not record sound; Claude Code does.
 
 ## Limitations
 
+- Hold to Talk needs Claude Code's hold mode with the default space bar. It does not work with `/voice tap` or a
+  different dictation key. The text is not sent by itself, unless you set `autoSubmit` in Claude Code.
 - Usage updates only while you use Claude Code on this computer. Use the same account in Windows and WSL,
   otherwise the numbers of both accounts get mixed.
 - The `/voice call` commands are not covered by the Claude Code documentation and may change. Finding the prompt,
@@ -54,29 +61,41 @@ You need Windows 10 or 11, Stream Deck 7.1 or newer and Windows Terminal.
 
 ## Development
 
-There are no npm dependencies and no build step.
+You need Node.js 24 or newer. The plugin is strict TypeScript, compiled with `tsc`, without runtime dependencies.
 
-    npm test            # Node.js 24; run it on Windows too, it covers Git Bash and PowerShell
-    npm run validate
+    npm ci --ignore-scripts
+    npm run check       # types, tests, build, manifest; run it on Windows too, it covers Git Bash and PowerShell
     npm run pack        # writes dist/com.forge3.prompt-deck.streamDeckPlugin
 
-| File in `com.forge3.prompt-deck.sdPlugin` | Role |
+| Path | Role |
 | --- | --- |
-| `bin/plugin.js` | Stream Deck connection and key logic |
-| `bin/terminal.ps1` | Lists and focuses tabs, types text and shortcuts |
-| `bin/commands.js` | The commands and shortcuts on offer |
-| `bin/slots.js` | Decides which tab each Terminal Tab key shows |
-| `bin/setup.js` | Connects and disconnects the status line |
-| `bin/sessions.js` | Follows the state of Claude Code sessions |
-| `bin/calls.js` | Remembers the voice call of each tab |
-| `bin/icons.js` | Icons on the keys |
-| `bin/usage.js` | Reads and merges the saved limits |
-| `bin/render.js` | Draws the keys |
-| `statusline/` | Scripts that Claude Code runs |
+| `src/plugin/plugin.ts` | Stream Deck connection and key logic |
+| `src/plugin/commands.ts` | The commands and shortcuts on offer |
+| `src/plugin/slots.ts` | Decides which tab each Terminal Tab key shows |
+| `src/plugin/sessions.ts` | Follows the state of Claude Code sessions |
+| `src/plugin/calls.ts` | Remembers the voice call of each tab |
+| `src/plugin/setup.ts` | Connects and disconnects the status line |
+| `src/plugin/usage.ts` | Reads and merges the saved limits |
+| `src/plugin/render.ts`, `icons.ts` | Draw the keys |
+| `src/ui/settings.ts` | The settings page of a key |
+| `com.forge3.prompt-deck.sdPlugin/bin/terminal.ps1` | Lists and focuses tabs, types text and shortcuts, holds the space bar |
+| `com.forge3.prompt-deck.sdPlugin/statusline/` | Scripts that Claude Code runs |
+
+### Releasing
+
+Every push and pull request is checked on Linux and Windows. To publish a version:
+
+1. Add a `## 1.2.3` section to [CHANGELOG.md](CHANGELOG.md) and commit it.
+2. Run `npm version 1.2.3`. It updates both version numbers, commits and creates the tag `v1.2.3`.
+3. Run `git push --follow-tags`. GitHub Actions checks the version, packs the plugin, signs its provenance and
+   creates the release.
+
+Check that a downloaded package was built here with
+`gh attestation verify com.forge3.prompt-deck.streamDeckPlugin --repo Forge-3/prompt-deck` (from 1.3.0).
 
 ## License
 
-[MIT](LICENSE). This plugin was developed with the help of AI.
+[MIT](LICENSE)
 
 This is an unofficial project. It is not affiliated with, endorsed by or sponsored by Anthropic or Elgato.
 Claude and Claude Code are trademarks of Anthropic. Stream Deck is a trademark of Corsair/Elgato.

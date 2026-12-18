@@ -1,21 +1,21 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { usageKey } from "../com.forge3.prompt-deck.sdPlugin/bin/render.js";
-import { merge } from "../com.forge3.prompt-deck.sdPlugin/bin/usage.js";
+import { usageKey } from "../src/plugin/render.ts";
+import { merge } from "../src/plugin/usage.ts";
 
-const limits = (percent, resets_at) => ({ five_hour: { used_percentage: percent, resets_at } });
+const limits = (percent: number, resets_at: number) => ({ five_hour: { used_percentage: percent, resets_at } });
 
 test("an idle session does not lower the usage of the same window", () => {
   const current = merge({}, limits(40, 100_000));
-  assert.equal(merge(current, limits(25, 100_000)).session.percent, 40);
-  assert.equal(merge(current, limits(41, 100_000)).session.percent, 41);
+  assert.equal(merge(current, limits(25, 100_000)).session?.percent, 40);
+  assert.equal(merge(current, limits(41, 100_000)).session?.percent, 41);
 });
 
 test("a newer window replaces an older one, never the other way round", () => {
   const current = merge({}, limits(90, 100_000));
   const next = merge(current, limits(2, 118_000));
-  assert.equal(next.session.percent, 2);
-  assert.equal(merge(next, limits(90, 100_000)).session.percent, 2);
+  assert.equal(next.session?.percent, 2);
+  assert.equal(merge(next, limits(90, 100_000)).session?.percent, 2);
 });
 
 test("missing or malformed windows are ignored", () => {

@@ -1,6 +1,11 @@
 // Choices offered by the Slash Command and Shortcut keys. The settings page gets them from here.
 // "confirm" commands need a second press, because they end the current conversation.
-export const COMMANDS = [
+import type { Settings } from "./types.ts";
+
+export interface Command { name: string; label: string; description: string; confirm: boolean }
+export interface Shortcut { name: string; label: string; keys: string }
+
+const LIST: [name: string, label: string, description: string, confirm?: "confirm"][] = [
   ["compact", "Compact", "summarize the conversation to free context"],
   ["context", "Context", "show what fills the context window"],
   ["clear", "Clear", "start a new conversation (press twice)", "confirm"],
@@ -24,11 +29,15 @@ export const COMMANDS = [
   ["usage", "Usage", "show cost and plan limits"],
   ["status", "Status", "show version, model and account"],
   ["remote-control", "Remote Control", "continue from claude.ai"],
-].map(([name, label, description, confirm]) => ({ name, label, description, confirm: !!confirm }));
+];
+export const COMMANDS: readonly Command[] = LIST.map(([name, label, description, confirm]) => ({ name, label, description, confirm: !!confirm }));
 
 // The key combinations themselves are defined in terminal.ps1.
-export const SHORTCUTS = [
-  { name: "interrupt", label: "Interrupt", keys: "Esc" },
+export const DEFAULT_COMMAND = "compact";
+
+const INTERRUPT: Shortcut = { name: "interrupt", label: "Interrupt", keys: "Esc" };
+export const SHORTCUTS: readonly Shortcut[] = [
+  INTERRUPT,
   { name: "mode", label: "Switch mode", keys: "Shift+Tab" },
   { name: "todos", label: "Task list", keys: "Ctrl+T" },
   { name: "background", label: "To background", keys: "Ctrl+B" },
@@ -36,9 +45,12 @@ export const SHORTCUTS = [
   { name: "model", label: "Switch model", keys: "Alt+P" },
 ];
 
+export const shortcutFor = (settings: Settings): Shortcut =>
+  SHORTCUTS.find(({ name }) => name === settings.shortcut) ?? INTERRUPT;
+
 // What a key types, or null while it is not set up.
-export function commandFor(settings) {
-  const name = settings.command ?? COMMANDS[0].name;
+export function commandFor(settings: Settings): { text: string; label: string; confirm: boolean } | null {
+  const name = settings.command ?? DEFAULT_COMMAND;
   if (name !== "custom") {
     const known = COMMANDS.find((command) => command.name === name);
     return known ? { text: `/${name}`, label: known.label, confirm: known.confirm } : null;
