@@ -14,7 +14,7 @@
     "version": "node scripts/version.ts && git add com.forge3.prompt-deck.sdPlugin/manifest.json"
   },
   "devDependencies": {
-    "@elgato/cli": "1.10.7",
+    "@elgato/cli": "1.10.8",
     "@types/node": "24.19.5",
     "typescript": "7.1.2"
   },
